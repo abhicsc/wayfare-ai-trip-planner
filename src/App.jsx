@@ -1411,7 +1411,7 @@ Include:
             </div>
             <div className="bookings-grid">
               <article className="booking-card booking-card-3d">
-                <div className="booking-card-media" style={{ backgroundImage: 'url("/images/hawa-mahal.jpg")' }}>
+                <div className="booking-card-media" style={{ backgroundImage: 'url("/images/booking-hotel.jpg")' }}>
                   <span className="booking-card-badge"><Hotel className="w-4 h-4" /></span>
                 </div>
                 <div className="booking-card-body">
@@ -1438,7 +1438,7 @@ Include:
                 </div>
               </article>
               <article className="booking-card booking-card-3d">
-                <div className="booking-card-media" style={{ backgroundImage: 'url("/images/himalaya.jpg")' }}>
+                <div className="booking-card-media" style={{ backgroundImage: 'url("/images/booking-flight.jpg")' }}>
                   <span className="booking-card-badge"><Plane className="w-4 h-4" /></span>
                 </div>
                 <div className="booking-card-body">
@@ -1465,7 +1465,7 @@ Include:
                 </div>
               </article>
               <article className="booking-card booking-card-3d">
-                <div className="booking-card-media" style={{ backgroundImage: 'url("/images/red-fort.jpg")' }}>
+                <div className="booking-card-media" style={{ backgroundImage: 'url("/images/booking-restaurant.jpg")' }}>
                   <span className="booking-card-badge"><UtensilsCrossed className="w-4 h-4" /></span>
                 </div>
                 <div className="booking-card-body">
@@ -1492,7 +1492,7 @@ Include:
                 </div>
               </article>
               <article className="booking-card booking-card-3d">
-                <div className="booking-card-media" style={{ backgroundImage: 'url("/images/taj-mahal.jpg")' }}>
+                <div className="booking-card-media" style={{ backgroundImage: 'url("/images/booking-experience.jpg")' }}>
                   <span className="booking-card-badge"><Compass className="w-4 h-4" /></span>
                 </div>
                 <div className="booking-card-body">
