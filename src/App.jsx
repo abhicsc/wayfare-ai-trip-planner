@@ -40,7 +40,8 @@ import {
   HelpCircle,
   Send,
   Loader2,
-  X
+  X,
+  KeyRound
 } from 'lucide-react';
 import LoginPage from './LoginPage.jsx';
 import HeritageBackdrop from './HeritageBackdrop.jsx';
@@ -227,13 +228,35 @@ export default function App() {
   const [quickLoading, setQuickLoading] = useState(false);
   const [quickAnswer, setQuickAnswer] = useState(null);
   const [quickError, setQuickError] = useState(null);
+  const [customApiKey, setCustomApiKey] = useState(() => localStorage.getItem('wayfare_gemini_api_key') || '');
+  const [showApiKeyModal, setShowApiKeyModal] = useState(false);
+  const [apiKeyDraft, setApiKeyDraft] = useState('');
 
   const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3-flash-preview'];
 
+  const getActiveApiKey = () =>
+    (customApiKey || import.meta.env.VITE_GEMINI_API_KEY || '').trim();
+
+  const handleSaveApiKey = (e) => {
+    e.preventDefault();
+    const trimmed = apiKeyDraft.trim();
+    if (!trimmed) {
+      localStorage.removeItem('wayfare_gemini_api_key');
+      setCustomApiKey('');
+    } else {
+      localStorage.setItem('wayfare_gemini_api_key', trimmed);
+      setCustomApiKey(trimmed);
+    }
+    setShowApiKeyModal(false);
+    setError(null);
+    setQuickError(null);
+  };
+
   const callGemini = async (payload) => {
-    const apiKey = (import.meta.env.VITE_GEMINI_API_KEY || '').trim();
+    const apiKey = getActiveApiKey();
     if (!apiKey) {
-      throw new Error('Gemini API key missing in .env (VITE_GEMINI_API_KEY).');
+      setShowApiKeyModal(true);
+      throw new Error('Gemini API key not configured. Please add your Gemini API key.');
     }
 
     let lastError;
@@ -654,6 +677,18 @@ Include:
               <a href="#saved-trips">Saved ({savedTrips.length})</a>
             )}
             <div className="nav-user-group">
+              <button
+                type="button"
+                onClick={() => {
+                  setApiKeyDraft(customApiKey);
+                  setShowApiKeyModal(true);
+                }}
+                className="nav-logout-btn"
+                title="Configure Gemini API Key"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>API Key</span>
+              </button>
               <span className="nav-user-pill" title={user.email}>
                 <User className="w-3.5 h-3.5" />
                 <span>{user.email}</span>
@@ -722,7 +757,20 @@ Include:
                     )}
 
                     {quickError && (
-                      <div className="tablet-ai-error">{quickError}</div>
+                      <div className="tablet-ai-error">
+                        <span>{quickError}</span>
+                        <button
+                          type="button"
+                          className="tablet-plan-link"
+                          style={{ display: 'block', marginTop: 4 }}
+                          onClick={() => {
+                            setApiKeyDraft(customApiKey);
+                            setShowApiKeyModal(true);
+                          }}
+                        >
+                          Set Gemini API Key →
+                        </button>
+                      </div>
                     )}
 
                     {quickAnswer && (
@@ -794,9 +842,22 @@ Include:
       <main className="page-shell">
         {/* Error Alert Banner */}
         {error && (
-          <div className="mb-6 p-4 rounded-2xl bg-red-950/70 border border-red-400/30 flex items-start gap-3 text-red-200 no-print">
-            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-            <div className="text-sm font-medium">{error}</div>
+          <div className="mb-6 p-4 rounded-2xl bg-red-950/70 border border-red-400/30 flex items-center justify-between gap-3 text-red-200 no-print">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+              <div className="text-sm font-medium">{error}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setApiKeyDraft(customApiKey);
+                setShowApiKeyModal(true);
+              }}
+              className="booking-link-pill shrink-0"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              Set API Key
+            </button>
           </div>
         )}
 
@@ -1715,6 +1776,61 @@ Include:
           <div className="footer-watermark" aria-hidden="true">wayfare</div>
         </div>
       </footer>
+
+      {showApiKeyModal && (
+        <div className="api-modal-backdrop no-print" role="dialog" aria-modal="true" aria-label="Gemini API Key Settings">
+          <div className="api-modal-card">
+            <div className="history-drawer-top">
+              <div>
+                <span className="section-pill" style={{ marginBottom: '.4rem' }}>API Configuration</span>
+                <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#fff' }}>Set Gemini API Key</h3>
+              </div>
+              <button
+                type="button"
+                className="history-close-btn"
+                onClick={() => setShowApiKeyModal(false)}
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p style={{ margin: '.65rem 0 1rem', color: '#b7bccb', fontSize: '.82rem', lineHeight: 1.55 }}>
+              Deployed sites don’t include your local <code>.env</code> file. Paste your Google Gemini
+              API key below (saved safely in your browser’s <code>localStorage</code>) or set{' '}
+              <code>VITE_GEMINI_API_KEY</code> in your hosting dashboard.
+            </p>
+            <form onSubmit={handleSaveApiKey} className="login-form">
+              <div className="login-field">
+                <label htmlFor="gemini-api-key-input">Gemini API Key</label>
+                <div className="login-input-wrap">
+                  <KeyRound className="w-4 h-4 login-input-icon" />
+                  <input
+                    id="gemini-api-key-input"
+                    type="password"
+                    value={apiKeyDraft}
+                    onChange={(e) => setApiKeyDraft(e.target.value)}
+                    placeholder="AIzaSy..."
+                    autoComplete="off"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <a
+                  href="https://aistudio.google.com/apikey"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-[#58c7b6] underline"
+                >
+                  Get free API key ↗
+                </a>
+                <button type="submit" className="btn-primary-light">
+                  Save &amp; Apply
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
