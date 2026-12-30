@@ -16,6 +16,7 @@ import {
   Loader2
 } from 'lucide-react';
 import HeritageBackdrop from './HeritageBackdrop.jsx';
+import WayfareLogo from './WayfareLogo.jsx';
 
 const USERS_STORAGE_KEY = 'wayfare_users';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -211,10 +212,7 @@ export default function LoginPage({ onLogin }) {
       <HeritageBackdrop />
       <nav className="site-nav" aria-label="Login navigation">
         <div className="hero-nav">
-          <div className="brand-lockup">
-            <span className="brand-symbol"><Plane className="w-4 h-4" /></span>
-            <span className="brand-name">Wayfare<span>AI TRIP PLANNER</span></span>
-          </div>
+          <WayfareLogo />
           <button
             type="button"
             onClick={handleDemoLogin}

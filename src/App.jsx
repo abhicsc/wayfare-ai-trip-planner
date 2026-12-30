@@ -44,10 +44,16 @@ import {
   Menu,
   Mail,
   Download,
-  ArrowLeft
+  ArrowLeft,
+  Share2,
+  QrCode,
+  CheckSquare,
+  Square,
+  Wand2
 } from 'lucide-react';
 import LoginPage from './LoginPage.jsx';
 import HeritageBackdrop from './HeritageBackdrop.jsx';
+import WayfareLogo from './WayfareLogo.jsx';
 
 // Interest tags
 const INTEREST_TAGS = [
@@ -199,6 +205,28 @@ function loadSavedTrips(email) {
   }
 }
 
+const CURRENCY_CONFIG = {
+  INR: { symbol: '₹', rate: 1, label: 'INR' },
+  USD: { symbol: '$', rate: 1 / 84, label: 'USD' },
+  EUR: { symbol: '€', rate: 1 / 91, label: 'EUR' }
+};
+
+function formatCurrencyValue(input, currency = 'INR') {
+  if (input === null || input === undefined || input === '') return '';
+  const cfg = CURRENCY_CONFIG[currency] || CURRENCY_CONFIG.INR;
+  if (typeof input === 'number') {
+    const converted = Math.round(input * cfg.rate);
+    return `${cfg.symbol}${converted.toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US')}`;
+  }
+  if (currency === 'INR') return String(input);
+  return String(input).replace(/₹\s?([\d,]+(?:\.\d+)?)/g, (_, numStr) => {
+    const val = parseFloat(numStr.replace(/,/g, ''));
+    if (Number.isNaN(val)) return `${cfg.symbol}${numStr}`;
+    const converted = Math.max(1, Math.round(val * cfg.rate));
+    return `${cfg.symbol}${converted.toLocaleString('en-US')}`;
+  });
+}
+
 // Main Application Component
 export default function App() {
   // Auth State
@@ -239,6 +267,13 @@ export default function App() {
   const [emailRecipient, setEmailRecipient] = useState(() => getInitialUser()?.email || '');
   const [sendingEmail, setSendingEmail] = useState(false);
   const [emailStatus, setEmailStatus] = useState(null);
+  const [currency, setCurrency] = useState('INR');
+  const [checkedPacking, setCheckedPacking] = useState({});
+  const [customPackingItem, setCustomPackingItem] = useState('');
+  const [refineQuery, setRefineQuery] = useState('');
+  const [refining, setRefining] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
 
   const navigatePage = (nextPage) => {
     setPage(nextPage);
@@ -435,9 +470,11 @@ Travel details:
 Include:
 1. A catchy trip title and short overview.
 2. Best time to visit and estimated total trip cost range.
-3. If Hotel is selected, recommend 3 stays at varied price points with estimated price per night, rating, neighborhood, and short description. Otherwise return an empty hotels array.
-4. A day-by-day plan for exactly ${tripDays} days, covering ${fromDate} through ${toDate}. Each day must have a theme, morning activity, afternoon activity, and evening activity. Each activity needs a place name, vivid description, estimated cost (including ticket/food), and suggested duration.
-5. 4 practical local travel tips.`;
+3. A numeric INR breakdown (budgetBreakdown) with integer INR amounts for stays, food, activities, and transport.
+4. If Hotel is selected, recommend 3 stays at varied price points with estimated price per night, rating, neighborhood, and short description. Otherwise return an empty hotels array.
+5. A day-by-day plan for exactly ${tripDays} days, covering ${fromDate} through ${toDate}. Each day must have a theme, morning activity, afternoon activity, and evening activity. Each activity needs a place name, vivid description, estimated cost (including ticket/food), and suggested duration.
+6. 4 practical local travel tips.
+7. 6 smart packingList items tailored to ${destination}'s weather and activities.`;
 
     const payload = {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -509,6 +546,20 @@ Include:
             travelTips: {
               type: 'ARRAY',
               items: { type: 'STRING' }
+            },
+            packingList: {
+              type: 'ARRAY',
+              items: { type: 'STRING' }
+            },
+            budgetBreakdown: {
+              type: 'OBJECT',
+              properties: {
+                stays: { type: 'INTEGER' },
+                food: { type: 'INTEGER' },
+                activities: { type: 'INTEGER' },
+                transport: { type: 'INTEGER' }
+              },
+              required: ['stays', 'food', 'activities', 'transport']
             }
           },
           required: [
@@ -519,7 +570,9 @@ Include:
             'estimatedTotalCost',
             'hotels',
             'days',
-            'travelTips'
+            'travelTips',
+            'packingList',
+            'budgetBreakdown'
           ]
         }
       }
@@ -535,6 +588,7 @@ Include:
 
       const parsedData = JSON.parse(rawText);
       setItinerary(parsedData);
+      setCheckedPacking({});
       setCurrentTripId(null);
       setPage('itinerary');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -557,6 +611,69 @@ Include:
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRefineItinerary = async (e) => {
+    e.preventDefault();
+    const instruction = refineQuery.trim();
+    if (!instruction || !itinerary || refining) return;
+
+    setRefining(true);
+    setError(null);
+    try {
+      const prompt = `Update this existing travel itinerary JSON according to the user's request. Keep all amounts in Indian Rupees (₹) and keep the exact same JSON structure (tripTitle, destination, summary, bestTimeToVisit, estimatedTotalCost, hotels, days, travelTips, packingList, budgetBreakdown).
+User refinement request: "${instruction}"
+Existing itinerary JSON:
+${JSON.stringify(itinerary)}`;
+
+      const result = await callGemini({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json' }
+      });
+
+      const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) throw new Error('Empty response from Gemini.');
+      const updated = JSON.parse(rawText);
+      setItinerary(updated);
+      setRefineQuery('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not refine itinerary.');
+    } finally {
+      setRefining(false);
+    }
+  };
+
+  const handleAddPackingItem = (e) => {
+    e.preventDefault();
+    const item = customPackingItem.trim();
+    if (!item || !itinerary) return;
+    const currentList = itinerary.packingList || [];
+    if (!currentList.includes(item)) {
+      setItinerary({ ...itinerary, packingList: [...currentList, item] });
+    }
+    setCustomPackingItem('');
+  };
+
+  const handleShareNativeOrCopy = async () => {
+    const shareText = buildItineraryPlainText();
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: itinerary?.tripTitle || 'Wayfare Trip Plan',
+          text: shareText
+        });
+        return;
+      } catch {
+        // Fallback to copy
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareText);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2500);
+    } catch {
+      setError('Could not copy share text.');
     }
   };
 
@@ -758,49 +875,52 @@ Include:
         <div className="hero-nav">
           <button
             type="button"
-            className="brand-lockup"
             style={{ background: 'transparent', border: 0, cursor: 'pointer', padding: 0, textAlign: 'left' }}
             onClick={() => navigatePage('home')}
             aria-label="Wayfare home"
           >
-            <span className="brand-symbol"><Plane className="w-4 h-4" /></span>
-            <span className="brand-name">Wayfare<span>AI TRIP PLANNER</span></span>
+            <WayfareLogo />
           </button>
-          <div className="hero-nav-links">
+
+          <div className="nav-pill-dock" role="navigation" aria-label="Page switcher">
             <button type="button" className={`nav-tab-link ${page === 'home' ? 'active' : ''}`} onClick={() => navigatePage('home')}>
               Home
             </button>
             <button type="button" className={`nav-tab-link ${page === 'plan' ? 'active' : ''}`} onClick={() => navigatePage('plan')}>
               Plan Trip
             </button>
-            {itinerary && (
-              <button type="button" className={`nav-tab-link ${page === 'itinerary' ? 'active' : ''}`} onClick={() => navigatePage('itinerary')}>
-                Itinerary
-              </button>
-            )}
-            {savedTrips.length > 0 && (
-              <button type="button" className="nav-tab-link" onClick={() => navigatePage('plan')}>
-                Saved ({savedTrips.length})
-              </button>
-            )}
+            <button type="button" className={`nav-tab-link ${page === 'itinerary' ? 'active' : ''}`} onClick={() => navigatePage('itinerary')}>
+              Itinerary
+            </button>
+            <button type="button" className={`nav-tab-link ${page === 'budget' ? 'active' : ''}`} onClick={() => navigatePage('budget')}>
+              Budget
+            </button>
+            <button type="button" className={`nav-tab-link ${page === 'packing' ? 'active' : ''}`} onClick={() => navigatePage('packing')}>
+              Packing
+            </button>
+            <button type="button" className={`nav-tab-link ${page === 'share' ? 'active' : ''}`} onClick={() => navigatePage('share')}>
+              Share
+            </button>
+          </div>
+
+          <div className="nav-right-controls">
             <div className="nav-user-group">
               <span className="nav-user-pill" title={user.email}>
-                <User className="w-3.5 h-3.5" />
-                <span>{user.email}</span>
+                <span className="nav-avatar">
+                  {(user.name || user.email || 'T').slice(0, 1).toUpperCase()}
+                </span>
+                <span>{user.name || user.email.split('@')[0]}</span>
               </span>
               <button
                 type="button"
                 onClick={handleLogout}
                 className="nav-logout-btn"
-                title="Log out"
+                title={`Log out (${user.email})`}
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Log out</span>
               </button>
             </div>
-            <button type="button" className="nav-action" onClick={() => navigatePage('plan')}>
-              Start Planning
-            </button>
             <button
               type="button"
               className="mobile-menu-btn"
@@ -816,13 +936,11 @@ Include:
         {mobileMenuOpen && (
           <div className="mobile-nav-drawer">
             <button type="button" onClick={() => navigatePage('home')}>Home</button>
-            <button type="button" onClick={() => navigatePage('plan')}>Plan a Trip</button>
-            {itinerary && (
-              <button type="button" onClick={() => navigatePage('itinerary')}>Current Itinerary</button>
-            )}
-            {savedTrips.length > 0 && (
-              <button type="button" onClick={() => navigatePage('plan')}>Saved Trips ({savedTrips.length})</button>
-            )}
+            <button type="button" onClick={() => navigatePage('plan')}>Plan Trip {savedTrips.length > 0 ? `(${savedTrips.length} Saved)` : ''}</button>
+            <button type="button" onClick={() => navigatePage('itinerary')}>Itinerary</button>
+            <button type="button" onClick={() => navigatePage('budget')}>Budget &amp; Currency</button>
+            <button type="button" onClick={() => navigatePage('packing')}>Packing Checklist</button>
+            <button type="button" onClick={() => navigatePage('share')}>Share &amp; QR Code</button>
             <div className="mobile-nav-user">
               <span>{user.email}</span>
               <button type="button" onClick={handleLogout}>Log out</button>
@@ -1299,6 +1417,29 @@ Include:
           </div>
         )}
 
+        {/* PAGE 4: GENERATED ITINERARY (Empty State if none yet) */}
+        {page === 'itinerary' && !loading && !itinerary && (
+          <div className="subpage-container no-print">
+            <div className="subpage-header-bar">
+              <button type="button" className="btn-ghost-dark" onClick={() => navigatePage('home')}>
+                <ArrowLeft className="w-4 h-4" />
+                Back to Home
+              </button>
+              <span className="section-pill" style={{ marginBottom: 0 }}>Itinerary</span>
+            </div>
+            <div className="glass-panel text-center py-12">
+              <Sparkles className="w-10 h-10 text-[#f0b37e] mx-auto mb-3" />
+              <h2 className="text-2xl font-bold text-white mb-2">No itinerary generated yet</h2>
+              <p className="text-sm text-[#9fa4b5] max-w-md mx-auto mb-6">
+                Enter your destination and dates on the Plan Trip page to generate a personalized day-by-day AI itinerary.
+              </p>
+              <button type="button" className="btn-primary-light" onClick={() => navigatePage('plan')}>
+                Go to Plan Trip →
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* PAGE 4: GENERATED ITINERARY */}
         {page === 'itinerary' && !loading && itinerary && (
           <div className="itinerary-wrap">
@@ -1353,6 +1494,17 @@ Include:
                   Email Plan
                 </button>
                 <button
+                  type="button"
+                  onClick={() => {
+                    setShareCopied(false);
+                    setShowShareModal(true);
+                  }}
+                  className="btn-ghost-dark"
+                >
+                  <QrCode className="w-4 h-4" />
+                  Share &amp; QR
+                </button>
+                <button
                   onClick={handlePrint}
                   className="btn-primary-light"
                 >
@@ -1362,12 +1514,24 @@ Include:
               </div>
             </div>
 
-            {/* Trip Summary Card */}
+            {/* Trip Summary Card + Currency Toggle */}
             <div className="glass-panel print-break">
-              <div className="flex flex-wrap items-center gap-2 mb-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                 <span className="section-pill" style={{ marginBottom: 0 }}>
                   {tripDays} Days · {formatTripDate(fromDate)} – {formatTripDate(toDate)}
                 </span>
+                <div className="currency-toggle no-print" role="group" aria-label="Currency switcher">
+                  {Object.keys(CURRENCY_CONFIG).map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      className={currency === code ? 'active' : ''}
+                      onClick={() => setCurrency(code)}
+                    >
+                      {CURRENCY_CONFIG[code].symbol} {code}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <h2 className="text-2xl sm:text-4xl font-bold text-white mb-3">
@@ -1395,15 +1559,94 @@ Include:
                   </div>
                   <div>
                     <div className="text-xs font-semibold text-[#9fa4b5] uppercase">
-                      Estimated Total Cost (INR)
+                      Estimated Total Cost ({currency})
                     </div>
                     <div className="text-sm font-semibold text-white">
-                      {itinerary.estimatedTotalCost}
+                      {formatCurrencyValue(itinerary.estimatedTotalCost, currency)}
                     </div>
                   </div>
                 </div>
               </div>
+
+              {/* Visual Budget Breakdown Bar */}
+              {(() => {
+                const bd = itinerary.budgetBreakdown || {
+                  stays: 45,
+                  food: 20,
+                  activities: 20,
+                  transport: 15
+                };
+                const total = (bd.stays || 0) + (bd.food || 0) + (bd.activities || 0) + (bd.transport || 0) || 1;
+                const segments = [
+                  { key: 'stays', label: 'Stays', value: bd.stays || 0, color: '#d9829b' },
+                  { key: 'food', label: 'Food & Dining', value: bd.food || 0, color: '#f0b37e' },
+                  { key: 'activities', label: 'Activities', value: bd.activities || 0, color: '#58c7b6' },
+                  { key: 'transport', label: 'Transport', value: bd.transport || 0, color: '#8b5cf6' }
+                ];
+                return (
+                  <div className="budget-breakdown-box">
+                    <div className="budget-breakdown-head">
+                      <span>Estimated Budget Breakdown</span>
+                      <small>{currency}</small>
+                    </div>
+                    <div className="budget-bar-track">
+                      {segments.map((seg) => (
+                        <div
+                          key={seg.key}
+                          className="budget-bar-seg"
+                          style={{
+                            width: `${Math.max(4, Math.round((seg.value / total) * 100))}%`,
+                            backgroundColor: seg.color
+                          }}
+                          title={`${seg.label}: ${formatCurrencyValue(seg.value, currency)}`}
+                        />
+                      ))}
+                    </div>
+                    <div className="budget-legend-grid">
+                      {segments.map((seg) => (
+                        <div key={seg.key} className="budget-legend-item">
+                          <span className="budget-dot" style={{ backgroundColor: seg.color }} />
+                          <div>
+                            <small>{seg.label}</small>
+                            <strong>{formatCurrencyValue(seg.value, currency)}</strong>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
+
+            {/* Refine with AI Quick Editor */}
+            <form onSubmit={handleRefineItinerary} className="glass-panel refine-bar no-print">
+              <div className="refine-bar-label">
+                <Wand2 className="w-4 h-4 text-[#f0b37e]" />
+                <span>Refine with AI</span>
+              </div>
+              <div className="refine-input-row">
+                <input
+                  type="text"
+                  value={refineQuery}
+                  onChange={(e) => setRefineQuery(e.target.value)}
+                  placeholder="e.g. Make Day 2 more relaxed, or add famous street food spots..."
+                  aria-label="Refine itinerary with AI"
+                />
+                <button type="submit" className="btn-primary-light" disabled={refining || !refineQuery.trim()}>
+                  {refining ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Updating...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4" />
+                      Update Plan
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
 
             {/* Recommended Hotels Section */}
             {itinerary.hotels?.length > 0 && <section className="print-break">
@@ -1436,7 +1679,7 @@ Include:
                       <div>
                         <span className="text-xs text-[#9fa4b5] font-medium block">Est. Price / Night</span>
                         <span className="text-sm font-bold text-[#58c7b6]">
-                          {hotel.pricePerNight}
+                          {formatCurrencyValue(hotel.pricePerNight, currency)}
                         </span>
                       </div>
                       <a
@@ -1499,6 +1742,7 @@ Include:
                           iconColor="text-amber-300 bg-amber-500/15"
                           activity={day.morning}
                           destination={itinerary.destination}
+                          currency={currency}
                         />
                         <ActivityCard
                           period="Afternoon"
@@ -1506,6 +1750,7 @@ Include:
                           iconColor="text-orange-300 bg-orange-500/15"
                           activity={day.afternoon}
                           destination={itinerary.destination}
+                          currency={currency}
                         />
                         <ActivityCard
                           period="Evening"
@@ -1513,6 +1758,7 @@ Include:
                           iconColor="text-teal-300 bg-teal-500/15"
                           activity={day.evening}
                           destination={itinerary.destination}
+                          currency={currency}
                         />
                       </div>
                     </div>
@@ -1539,6 +1785,302 @@ Include:
                 ))}
               </ul>
             </section>
+
+            {/* Interactive AI Packing Checklist */}
+            <section className="glass-panel print-break">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h3 className="flex items-center gap-2 text-xl font-bold text-white m-0">
+                  <CheckSquare className="w-6 h-6 text-[#58c7b6]" />
+                  Smart Packing Checklist
+                </h3>
+                <span className="saved-count-badge">
+                  {Object.values(checkedPacking).filter(Boolean).length} / {(itinerary.packingList || []).length} packed
+                </span>
+              </div>
+              <div className="packing-grid">
+                {(itinerary.packingList || [
+                  'Valid ID / Passport & printed tickets',
+                  'Comfortable walking shoes',
+                  'Power bank & universal charger',
+                  'Weather-appropriate layers & sunglasses',
+                  'Reusable water bottle & basic first-aid'
+                ]).map((item) => {
+                  const isChecked = Boolean(checkedPacking[item]);
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      className={`packing-item ${isChecked ? 'checked' : ''}`}
+                      onClick={() =>
+                        setCheckedPacking((prev) => ({ ...prev, [item]: !prev[item] }))
+                      }
+                    >
+                      {isChecked ? (
+                        <CheckSquare className="w-4 h-4 text-[#58c7b6] shrink-0" />
+                      ) : (
+                        <Square className="w-4 h-4 text-[#9fa4b5] shrink-0" />
+                      )}
+                      <span>{item}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <form onSubmit={handleAddPackingItem} className="packing-add-form no-print">
+                <input
+                  type="text"
+                  value={customPackingItem}
+                  onChange={(e) => setCustomPackingItem(e.target.value)}
+                  placeholder="Add custom item (e.g. Camera tripod)..."
+                />
+                <button type="submit" className="btn-ghost-dark">
+                  <Plus className="w-4 h-4" />
+                  Add
+                </button>
+              </form>
+            </section>
+          </div>
+        )}
+
+        {/* PAGE 5: DEDICATED BUDGET & CURRENCY PAGE */}
+        {page === 'budget' && !loading && (
+          <div className="subpage-container no-print">
+            <div className="subpage-header-bar">
+              <button type="button" className="btn-ghost-dark" onClick={() => navigatePage(itinerary ? 'itinerary' : 'plan')}>
+                <ArrowLeft className="w-4 h-4" />
+                {itinerary ? 'Back to Itinerary' : 'Back to Plan Trip'}
+              </button>
+              <div className="currency-toggle" role="group" aria-label="Currency switcher">
+                {Object.keys(CURRENCY_CONFIG).map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    className={currency === code ? 'active' : ''}
+                    onClick={() => setCurrency(code)}
+                  >
+                    {CURRENCY_CONFIG[code].symbol} {code}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {!itinerary ? (
+              <div className="glass-panel text-center py-12">
+                <Wallet className="w-10 h-10 text-[#f0b37e] mx-auto mb-3" />
+                <h2 className="text-2xl font-bold text-white mb-2">Budget &amp; Currency Breakdown</h2>
+                <p className="text-sm text-[#9fa4b5] max-w-md mx-auto mb-6">
+                  Generate a trip plan first to view your Stays, Food, Activities, and Transport breakdown in INR, USD, or EUR.
+                </p>
+                <button type="button" className="btn-primary-light" onClick={() => navigatePage('plan')}>
+                  Plan a Trip →
+                </button>
+              </div>
+            ) : (
+              <div className="glass-panel">
+                <span className="section-pill">Budget Overview ({currency})</span>
+                <h2 className="text-2xl sm:text-3xl font-bold text-white mb-2">{itinerary.tripTitle}</h2>
+                <p className="text-sm text-[#c5cad8] mb-4">
+                  Estimated Total: <strong className="text-[#58c7b6]">{formatCurrencyValue(itinerary.estimatedTotalCost, currency)}</strong>
+                </p>
+                {(() => {
+                  const bd = itinerary.budgetBreakdown || { stays: 45, food: 20, activities: 20, transport: 15 };
+                  const total = (bd.stays || 0) + (bd.food || 0) + (bd.activities || 0) + (bd.transport || 0) || 1;
+                  const segments = [
+                    { key: 'stays', label: 'Stays', value: bd.stays || 0, color: '#d9829b' },
+                    { key: 'food', label: 'Food & Dining', value: bd.food || 0, color: '#f0b37e' },
+                    { key: 'activities', label: 'Activities', value: bd.activities || 0, color: '#58c7b6' },
+                    { key: 'transport', label: 'Transport', value: bd.transport || 0, color: '#8b5cf6' }
+                  ];
+                  return (
+                    <div className="budget-breakdown-box" style={{ borderTop: 0, paddingTop: 0 }}>
+                      <div className="budget-bar-track" style={{ height: 14 }}>
+                        {segments.map((seg) => (
+                          <div
+                            key={seg.key}
+                            className="budget-bar-seg"
+                            style={{ width: `${Math.max(4, Math.round((seg.value / total) * 100))}%`, backgroundColor: seg.color }}
+                          />
+                        ))}
+                      </div>
+                      <div className="budget-legend-grid" style={{ marginTop: '1.25rem' }}>
+                        {segments.map((seg) => (
+                          <div key={seg.key} className="budget-legend-item">
+                            <span className="budget-dot" style={{ backgroundColor: seg.color }} />
+                            <div>
+                              <small>{seg.label}</small>
+                              <strong>{formatCurrencyValue(seg.value, currency)}</strong>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* PAGE 6: DEDICATED PACKING CHECKLIST PAGE */}
+        {page === 'packing' && !loading && (
+          <div className="subpage-container no-print">
+            <div className="subpage-header-bar">
+              <button type="button" className="btn-ghost-dark" onClick={() => navigatePage(itinerary ? 'itinerary' : 'home')}>
+                <ArrowLeft className="w-4 h-4" />
+                {itinerary ? 'Back to Itinerary' : 'Back to Home'}
+              </button>
+              <span className="section-pill" style={{ marginBottom: 0 }}>Smart Packing List</span>
+            </div>
+
+            <div className="glass-panel">
+              {(() => {
+                const baseItems = itinerary?.packingList || [
+                  'Valid ID / Passport & digital tickets',
+                  'Comfortable walking shoes',
+                  'Power bank & charging cables',
+                  'Weather-appropriate layers & sunglasses',
+                  'Reusable water bottle & basic first-aid',
+                  'Sunscreen & personal toiletries'
+                ];
+                const items = [
+                  ...baseItems,
+                  ...Object.keys(checkedPacking).filter((k) => !baseItems.includes(k))
+                ];
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                      <div>
+                        <h2 className="text-2xl font-bold text-white m-0">
+                          {itinerary ? `Packing for ${itinerary.destination}` : 'Travel Packing Checklist'}
+                        </h2>
+                        <p className="text-xs text-[#9fa4b5] mt-1">
+                          Tap items to check them off or add your own custom gear below.
+                        </p>
+                      </div>
+                      <span className="saved-count-badge">
+                        {items.filter((i) => checkedPacking[i]).length} / {items.length} packed
+                      </span>
+                    </div>
+                    <div className="packing-grid">
+                      {items.map((item) => {
+                        const isChecked = Boolean(checkedPacking[item]);
+                        return (
+                          <button
+                            key={item}
+                            type="button"
+                            className={`packing-item ${isChecked ? 'checked' : ''}`}
+                            onClick={() => setCheckedPacking((prev) => ({ ...prev, [item]: !prev[item] }))}
+                          >
+                            {isChecked ? (
+                              <CheckSquare className="w-4 h-4 text-[#58c7b6] shrink-0" />
+                            ) : (
+                              <Square className="w-4 h-4 text-[#9fa4b5] shrink-0" />
+                            )}
+                            <span>{item}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const item = customPackingItem.trim();
+                        if (!item) return;
+                        if (itinerary) {
+                          handleAddPackingItem(e);
+                        } else {
+                          setCheckedPacking((prev) => ({ ...prev, [item]: false }));
+                          setCustomPackingItem('');
+                        }
+                      }}
+                      className="packing-add-form"
+                    >
+                      <input
+                        type="text"
+                        value={customPackingItem}
+                        onChange={(e) => setCustomPackingItem(e.target.value)}
+                        placeholder="Add custom item (e.g. Camera tripod)..."
+                      />
+                      <button type="submit" className="btn-ghost-dark">
+                        <Plus className="w-4 h-4" />
+                        Add
+                      </button>
+                    </form>
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+        )}
+
+        {/* PAGE 7: DEDICATED SHARE, QR CODE, EMAIL & PDF PAGE */}
+        {page === 'share' && !loading && (
+          <div className="subpage-container no-print">
+            <div className="subpage-header-bar">
+              <button type="button" className="btn-ghost-dark" onClick={() => navigatePage(itinerary ? 'itinerary' : 'plan')}>
+                <ArrowLeft className="w-4 h-4" />
+                {itinerary ? 'Back to Itinerary' : 'Back to Plan Trip'}
+              </button>
+              <span className="section-pill" style={{ marginBottom: 0 }}>Share &amp; Export</span>
+            </div>
+
+            {!itinerary ? (
+              <div className="glass-panel text-center py-12">
+                <QrCode className="w-10 h-10 text-[#f0b37e] mx-auto mb-3" />
+                <h2 className="text-2xl font-bold text-white mb-2">Share, QR Code &amp; PDF Export</h2>
+                <p className="text-sm text-[#9fa4b5] max-w-md mx-auto mb-6">
+                  Generate a trip plan first to get your scannable QR code, PDF download, and email share options.
+                </p>
+                <button type="button" className="btn-primary-light" onClick={() => navigatePage('plan')}>
+                  Plan a Trip →
+                </button>
+              </div>
+            ) : (
+              <div className="glass-panel">
+                <h2 className="text-2xl font-bold text-white mb-2">Share Your Trip</h2>
+                <p className="text-sm text-[#9fa4b5] mb-4">
+                  Scan the QR code on another phone, send it via email, or download a clean PDF.
+                </p>
+                <div className="share-card-preview">
+                  <div className="share-card-info">
+                    <span className="saved-trip-meta">{tripDays} Days · {itinerary.destination}</span>
+                    <h4>{itinerary.tripTitle}</h4>
+                    <p>{formatCurrencyValue(itinerary.estimatedTotalCost, currency)}</p>
+                  </div>
+                  <div className="share-qr-box">
+                    <img
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(
+                        `${itinerary.tripTitle} - ${itinerary.destination} (${tripDays} Days, ${itinerary.estimatedTotalCost}) | https://wayfare-ai-trip-planner.netlify.app`
+                      )}`}
+                      alt={`QR code for ${itinerary.tripTitle}`}
+                      width="136"
+                      height="136"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2.5 mt-5">
+                  <button type="button" className="btn-ghost-dark" onClick={handleShareNativeOrCopy}>
+                    <Share2 className="w-4 h-4" />
+                    {shareCopied ? 'Copied!' : 'Share / Copy Text'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost-dark"
+                    onClick={() => {
+                      setEmailRecipient(user.email || '');
+                      setEmailStatus(null);
+                      setShowEmailModal(true);
+                    }}
+                  >
+                    <Mail className="w-4 h-4" />
+                    Email Plan
+                  </button>
+                  <button type="button" className="btn-primary-light" onClick={handlePrint}>
+                    <Download className="w-4 h-4" />
+                    Download PDF
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1867,37 +2409,113 @@ Include:
 
       <footer className="touri-footer no-print">
         <div className="footer-inner">
+          <div className="footer-cta-strip">
+            <div>
+              <h3>Travel Smarter, Plan Effortlessly</h3>
+              <p>Craft personalized day-by-day itineraries with INR budgets, packing lists, and QR sharing.</p>
+            </div>
+            <button type="button" className="btn-primary-light" onClick={() => navigatePage('plan')}>
+              Start Planning →
+            </button>
+          </div>
+
           <div className="footer-grid">
             <div className="footer-col">
-              <div className="brand-lockup" style={{ marginBottom: '.75rem' }}>
-                <span className="brand-symbol"><Plane className="w-4 h-4" /></span>
-                <span className="brand-name">Wayfare<span>AI TRIP PLANNER</span></span>
+              <div style={{ marginBottom: '.75rem' }}>
+                <WayfareLogo />
               </div>
               <span>AI-powered travel planning with INR budgets, saved workspaces, and 3D heritage inspiration.</span>
-              <span style={{ color: '#f0b37e', marginTop: '.5rem' }}>Made by Abhijeet Sharma</span>
+              <span style={{ color: '#f0b37e', marginTop: '.6rem', fontWeight: 600 }}>Made by Abhijeet Sharma</span>
             </div>
             <div className="footer-col">
-              <h4>Explore</h4>
-              <a href="#how-it-works">How It Works</a>
-              <a href="#planner">AI Trip Planner</a>
-              <a href="#inspire">Destinations</a>
+              <h4>Pages</h4>
+              <button type="button" className="footer-link-btn" onClick={() => navigatePage('home')}>Home</button>
+              <button type="button" className="footer-link-btn" onClick={() => navigatePage('plan')}>Plan Trip</button>
+              <button type="button" className="footer-link-btn" onClick={() => navigatePage('itinerary')}>Itinerary</button>
+              <button type="button" className="footer-link-btn" onClick={() => navigatePage('budget')}>Budget &amp; Currency</button>
+              <button type="button" className="footer-link-btn" onClick={() => navigatePage('packing')}>Packing Checklist</button>
+              <button type="button" className="footer-link-btn" onClick={() => navigatePage('share')}>Share &amp; QR</button>
+            </div>
+            <div className="footer-col">
+              <h4>Popular Landmarks</h4>
+              {INSPIRE_PLACES.map((place) => (
+                <button
+                  key={place.city}
+                  type="button"
+                  className="footer-link-btn"
+                  onClick={() => openPlannerWithDestination(place.city)}
+                >
+                  {place.title}
+                </button>
+              ))}
             </div>
             <div className="footer-col">
               <h4>Workspace</h4>
-              <a href="#faq">FAQ</a>
-              <a href="#saved-trips">Saved Trips</a>
               <span>Signed in: {user.email}</span>
+              <button type="button" className="footer-link-btn" onClick={() => navigatePage('plan')}>
+                Saved Trips ({savedTrips.length})
+              </button>
+              <button type="button" className="footer-link-btn" onClick={handleLogout} style={{ color: '#ff9f9f' }}>
+                Log out
+              </button>
             </div>
-            <div className="footer-col">
-              <h4>Landmarks</h4>
-              <span>Taj Mahal · Agra</span>
-              <span>Red Fort · Delhi</span>
-              <span>India Gate · New Delhi</span>
-            </div>
+          </div>
+
+          <div className="footer-bottom-bar">
+            <span>© {new Date().getFullYear()} Wayfare AI Trip Planner. All rights reserved.</span>
+            <span>Built with Gemini AI</span>
           </div>
           <div className="footer-watermark" aria-hidden="true">wayfare</div>
         </div>
       </footer>
+
+      {/* Shareable Trip Card & QR Code Modal */}
+      {showShareModal && itinerary && (
+        <div className="api-modal-backdrop no-print" role="dialog" aria-modal="true" aria-label="Share Trip & QR Code">
+          <div className="api-modal-card">
+            <div className="history-drawer-top">
+              <div>
+                <span className="section-pill" style={{ marginBottom: '.4rem' }}>Share Trip</span>
+                <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#fff' }}>Shareable Trip Card</h3>
+              </div>
+              <button
+                type="button"
+                className="history-close-btn"
+                onClick={() => setShowShareModal(false)}
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="share-card-preview">
+              <div className="share-card-info">
+                <span className="saved-trip-meta">{tripDays} Days · {itinerary.destination}</span>
+                <h4>{itinerary.tripTitle}</h4>
+                <p>{formatCurrencyValue(itinerary.estimatedTotalCost, currency)}</p>
+              </div>
+              <div className="share-qr-box">
+                <img
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(
+                    `${itinerary.tripTitle} - ${itinerary.destination} (${tripDays} Days, ${itinerary.estimatedTotalCost}) | https://wayfare-ai-trip-planner.netlify.app`
+                  )}`}
+                  alt={`QR code for ${itinerary.tripTitle}`}
+                  width="136"
+                  height="136"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
+              <span className="text-xs text-[#9fa4b5]">Scan QR on any phone to view summary</span>
+              <button type="button" className="btn-primary-light" onClick={handleShareNativeOrCopy}>
+                <Share2 className="w-4 h-4" />
+                {shareCopied ? 'Copied!' : 'Share / Copy'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Send Itinerary to Email Modal */}
       {showEmailModal && itinerary && (
@@ -1978,7 +2596,7 @@ Include:
 }
 
 // Reusable Activity Card Component
-function ActivityCard({ period, icon: Icon, iconColor, activity, destination }) {
+function ActivityCard({ period, icon: Icon, iconColor, activity, destination, currency = 'INR' }) {
   if (!activity) return null;
   const mapsQuery = encodeURIComponent(`${activity.place} ${destination || ''}`.trim());
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
@@ -2013,8 +2631,7 @@ function ActivityCard({ period, icon: Icon, iconColor, activity, destination }) 
             {activity.duration}
           </span>
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[#9ff0e3]">
-            <IndianRupee className="w-3.5 h-3.5 text-[#58c7b6]" />
-            {activity.estimatedCost}
+            {formatCurrencyValue(activity.estimatedCost, currency)}
           </span>
         </div>
       </div>
