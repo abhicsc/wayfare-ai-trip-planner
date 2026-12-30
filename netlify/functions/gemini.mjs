@@ -1,8 +1,32 @@
-import { GoogleGenAI } from '@google/genai';
-
 const MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3-flash-preview'];
 
+function getEnv(name) {
+  const fromNetlify =
+    typeof globalThis.Netlify !== 'undefined' && globalThis.Netlify?.env?.get
+      ? globalThis.Netlify.env.get(name)
+      : undefined;
+  return (fromNetlify || process.env[name] || '').trim();
+}
+
 export default async (req) => {
+  const apiKey =
+    getEnv('GEMINI_API_KEY') ||
+    getEnv('GOOGLE_API_KEY') ||
+    getEnv('VITE_GEMINI_API_KEY');
+  const gatewayKey = getEnv('NETLIFY_AI_GATEWAY_KEY');
+  const gatewayUrl = getEnv('NETLIFY_AI_GATEWAY_URL');
+  const geminiBaseUrl = getEnv('GOOGLE_GEMINI_BASE_URL');
+
+  if (req.method === 'GET') {
+    return Response.json({
+      ok: Boolean(apiKey || (gatewayKey && gatewayUrl)),
+      hasGeminiKey: Boolean(getEnv('GEMINI_API_KEY')),
+      hasGoogleKey: Boolean(getEnv('GOOGLE_API_KEY')),
+      hasViteKey: Boolean(getEnv('VITE_GEMINI_API_KEY')),
+      hasGateway: Boolean(gatewayKey && gatewayUrl)
+    });
+  }
+
   if (req.method !== 'POST') {
     return Response.json({ error: { message: 'Method not allowed' } }, { status: 405 });
   }
@@ -19,69 +43,61 @@ export default async (req) => {
     return Response.json({ error: { message: 'Missing contents in request body' } }, { status: 400 });
   }
 
-  const apiKey = (
-    process.env.GEMINI_API_KEY ||
-    process.env.GOOGLE_API_KEY ||
-    process.env.VITE_GEMINI_API_KEY ||
-    ''
-  ).trim();
-  const hasGatewayGemini = Boolean(process.env.GOOGLE_GEMINI_BASE_URL && process.env.GEMINI_API_KEY);
-  const gatewayKey = (process.env.NETLIFY_AI_GATEWAY_KEY || '').trim();
-  const gatewayUrl = (process.env.NETLIFY_AI_GATEWAY_URL || '').trim();
-
-  let genAI = null;
-  if (hasGatewayGemini) {
-    genAI = new GoogleGenAI({});
-  } else if (apiKey) {
-    genAI = new GoogleGenAI({ apiKey });
-  } else if (gatewayKey && gatewayUrl) {
-    genAI = new GoogleGenAI({
-      apiKey: gatewayKey,
-      httpOptions: { baseUrl: gatewayUrl }
-    });
-  } else {
+  if (!apiKey && !(gatewayKey && gatewayUrl)) {
     return Response.json(
       {
         error: {
           message:
-            'Server AI credentials not configured yet. Add GEMINI_API_KEY in Netlify Site Settings → Environment variables and redeploy.'
+            'GEMINI_API_KEY is not visible to Netlify Functions. In Netlify → Environment variables, ensure Scopes includes "Functions" (or All scopes) and click Trigger deploy.'
         }
       },
       { status: 503 }
     );
   }
 
-  let lastError = null;
+  const payload = JSON.stringify({
+    contents,
+    ...(generationConfig ? { generationConfig } : {})
+  });
+
+  const baseUrl = (geminiBaseUrl || 'https://generativelanguage.googleapis.com').replace(/\/$/, '');
+
+  let lastErrorMessage = 'Unable to reach Gemini service';
+  let lastStatus = 500;
+
   for (const model of MODELS) {
+    const url = apiKey
+      ? `${baseUrl}/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`
+      : `${gatewayUrl.replace(/\/$/, '')}/v1beta/models/${model}:generateContent`;
+
+    const headers = { 'Content-Type': 'application/json' };
+    if (!apiKey && gatewayKey) {
+      headers.Authorization = `Bearer ${gatewayKey}`;
+    }
+
     try {
-      const response = await genAI.models.generateContent({
-        model,
-        contents,
-        ...(generationConfig ? { config: generationConfig } : {})
-      });
-      const text = response?.text || '';
-      return Response.json({
-        candidates: [{ content: { parts: [{ text }] } }]
-      });
-    } catch (err) {
-      lastError = err;
-      const status = err?.status || err?.code;
-      if (status && status !== 404) {
-        return Response.json(
-          { error: { message: err?.message || 'Gemini request failed' } },
-          { status: typeof status === 'number' ? status : 500 }
-        );
+      const res = await fetch(url, { method: 'POST', headers, body: payload });
+      const data = await res.json().catch(() => null);
+
+      if (res.ok && data) {
+        return Response.json(data);
       }
+
+      lastStatus = res.status || 500;
+      lastErrorMessage = data?.error?.message || `Gemini API returned HTTP ${lastStatus}.`;
+      if (lastStatus !== 404) {
+        return Response.json({ error: { message: lastErrorMessage } }, { status: lastStatus });
+      }
+    } catch (err) {
+      lastStatus = 500;
+      lastErrorMessage = err?.message || 'Network error calling Gemini';
     }
   }
 
-  return Response.json(
-    { error: { message: lastError?.message || 'Unable to reach Gemini service' } },
-    { status: 500 }
-  );
+  return Response.json({ error: { message: lastErrorMessage } }, { status: lastStatus });
 };
 
 export const config = {
   path: '/api/gemini',
-  method: 'POST'
+  method: ['GET', 'POST']
 };
