@@ -1,0 +1,16 @@
+{
+  "name": "Wayfare — Gemini AI Trip Planner",
+  "short_name": "Wayfare",
+  "description": "AI-powered travel planner with INR budgets, packing checklists, and 3D heritage inspiration.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#08080c",
+  "theme_color": "#08080c",
+  "icons": [
+    {
+      "src": "/images/taj-mahal.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

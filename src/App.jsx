@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   MapPin,
   Calendar,
@@ -49,7 +49,12 @@ import {
   QrCode,
   CheckSquare,
   Square,
-  Wand2
+  Wand2,
+  Mic,
+  CloudSun,
+  ShieldAlert,
+  Calculator,
+  Smartphone
 } from 'lucide-react';
 import LoginPage from './LoginPage.jsx';
 import HeritageBackdrop from './HeritageBackdrop.jsx';
@@ -274,6 +279,52 @@ export default function App() {
   const [refining, setRefining] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+  const [listeningTarget, setListeningTarget] = useState(null); // 'quick' | 'destination' | 'refine' | null
+  const [calcInr, setCalcInr] = useState('5000');
+  const [installPromptEvent, setInstallPromptEvent] = useState(null);
+  const [showInstallModal, setShowInstallModal] = useState(false);
+
+  useEffect(() => {
+    const handleBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPromptEvent(e);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (installPromptEvent) {
+      installPromptEvent.prompt();
+      await installPromptEvent.userChoice.catch(() => null);
+      setInstallPromptEvent(null);
+      return;
+    }
+    setShowInstallModal(true);
+  };
+
+  const startVoiceInput = (target) => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setError('Voice search is not supported in this browser. Try Chrome or Edge.');
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    setListeningTarget(target);
+
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript || '';
+      if (target === 'quick') setQuickQuery(transcript);
+      if (target === 'destination') setDestination(transcript);
+      if (target === 'refine') setRefineQuery(transcript);
+    };
+    recognition.onerror = () => setListeningTarget(null);
+    recognition.onend = () => setListeningTarget(null);
+    recognition.start();
+  };
 
   const navigatePage = (nextPage) => {
     setPage(nextPage);
@@ -474,7 +525,9 @@ Include:
 4. If Hotel is selected, recommend 3 stays at varied price points with estimated price per night, rating, neighborhood, and short description. Otherwise return an empty hotels array.
 5. A day-by-day plan for exactly ${tripDays} days, covering ${fromDate} through ${toDate}. Each day must have a theme, morning activity, afternoon activity, and evening activity. Each activity needs a place name, vivid description, estimated cost (including ticket/food), and suggested duration.
 6. 4 practical local travel tips.
-7. 6 smart packingList items tailored to ${destination}'s weather and activities.`;
+7. 6 smart packingList items tailored to ${destination}'s weather and activities.
+8. weatherPreview: expected temperatureRange, weather condition, and clothingTip for ${fromDate} to ${toDate} in ${destination}.
+9. localEssentials: emergencyNumbers (Police/Ambulance/Tourist Helpline), localTransport tip (Metro/Bus/Cab), and a short languageTip.`;
 
     const payload = {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -560,6 +613,24 @@ Include:
                 transport: { type: 'INTEGER' }
               },
               required: ['stays', 'food', 'activities', 'transport']
+            },
+            weatherPreview: {
+              type: 'OBJECT',
+              properties: {
+                temperatureRange: { type: 'STRING' },
+                condition: { type: 'STRING' },
+                clothingTip: { type: 'STRING' }
+              },
+              required: ['temperatureRange', 'condition', 'clothingTip']
+            },
+            localEssentials: {
+              type: 'OBJECT',
+              properties: {
+                emergencyNumbers: { type: 'STRING' },
+                localTransport: { type: 'STRING' },
+                languageTip: { type: 'STRING' }
+              },
+              required: ['emergencyNumbers', 'localTransport', 'languageTip']
             }
           },
           required: [
@@ -572,7 +643,9 @@ Include:
             'days',
             'travelTips',
             'packingList',
-            'budgetBreakdown'
+            'budgetBreakdown',
+            'weatherPreview',
+            'localEssentials'
           ]
         }
       }
@@ -898,12 +971,24 @@ ${JSON.stringify(itinerary)}`;
             <button type="button" className={`nav-tab-link ${page === 'packing' ? 'active' : ''}`} onClick={() => navigatePage('packing')}>
               Packing
             </button>
+            <button type="button" className={`nav-tab-link ${page === 'essentials' ? 'active' : ''}`} onClick={() => navigatePage('essentials')}>
+              Essentials
+            </button>
             <button type="button" className={`nav-tab-link ${page === 'share' ? 'active' : ''}`} onClick={() => navigatePage('share')}>
               Share
             </button>
           </div>
 
           <div className="nav-right-controls">
+            <button
+              type="button"
+              onClick={handleInstallClick}
+              className="nav-logout-btn"
+              title="Install Wayfare App"
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              <span>Install App</span>
+            </button>
             <div className="nav-user-group">
               <span className="nav-user-pill" title={user.email}>
                 <span className="nav-avatar">
@@ -940,7 +1025,11 @@ ${JSON.stringify(itinerary)}`;
             <button type="button" onClick={() => navigatePage('itinerary')}>Itinerary</button>
             <button type="button" onClick={() => navigatePage('budget')}>Budget &amp; Currency</button>
             <button type="button" onClick={() => navigatePage('packing')}>Packing Checklist</button>
+            <button type="button" onClick={() => navigatePage('essentials')}>Local Essentials</button>
             <button type="button" onClick={() => navigatePage('share')}>Share &amp; QR Code</button>
+            <button type="button" onClick={() => { setMobileMenuOpen(false); handleInstallClick(); }}>
+              Install App (PWA)
+            </button>
             <div className="mobile-nav-user">
               <span>{user.email}</span>
               <button type="button" onClick={handleLogout}>Log out</button>
@@ -1026,6 +1115,15 @@ ${JSON.stringify(itinerary)}`;
                       placeholder="Ask Gemini: e.g. Best stays in Jaipur under ₹4000..."
                       aria-label="Ask Gemini travel assistant"
                     />
+                    <button
+                      type="button"
+                      className={`voice-mic-btn ${listeningTarget === 'quick' ? 'listening' : ''}`}
+                      onClick={() => startVoiceInput('quick')}
+                      aria-label="Voice search"
+                      title="Speak your question"
+                    >
+                      <Mic className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       type="submit"
                       className="tablet-search-btn"
@@ -1288,6 +1386,16 @@ ${JSON.stringify(itinerary)}`;
                     placeholder="Destination"
                     required
                   />
+                  <button
+                    type="button"
+                    className={`voice-mic-btn voice-mic-input ${listeningTarget === 'destination' ? 'listening' : ''}`}
+                    onClick={() => startVoiceInput('destination')}
+                    aria-label="Speak destination"
+                    title="Speak destination"
+                    style={{ right: '2.4rem' }}
+                  >
+                    <Mic className="w-3.5 h-3.5" />
+                  </button>
                   <Search className="search-control-icon" />
                   {showDestinationSuggestions && (
                     <div
@@ -1632,6 +1740,15 @@ ${JSON.stringify(itinerary)}`;
                   placeholder="e.g. Make Day 2 more relaxed, or add famous street food spots..."
                   aria-label="Refine itinerary with AI"
                 />
+                <button
+                  type="button"
+                  className={`voice-mic-btn ${listeningTarget === 'refine' ? 'listening' : ''}`}
+                  onClick={() => startVoiceInput('refine')}
+                  aria-label="Speak refinement"
+                  title="Speak refinement"
+                >
+                  <Mic className="w-4 h-4" />
+                </button>
                 <button type="submit" className="btn-primary-light" disabled={refining || !refineQuery.trim()}>
                   {refining ? (
                     <>
@@ -1766,6 +1883,51 @@ ${JSON.stringify(itinerary)}`;
                 })}
               </div>
             </section>
+
+            {/* Weather & Local Essentials Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 print-break">
+              <section className="glass-panel">
+                <h3 className="flex items-center gap-2 text-lg font-bold text-white mb-3">
+                  <CloudSun className="w-5 h-5 text-[#f0b37e]" />
+                  Weather &amp; Season Forecast
+                </h3>
+                <div className="essentials-list">
+                  <div>
+                    <small>Expected Temperature</small>
+                    <strong>{itinerary.weatherPreview?.temperatureRange || '18°C – 28°C (Pleasant)'}</strong>
+                  </div>
+                  <div>
+                    <small>Condition</small>
+                    <strong>{itinerary.weatherPreview?.condition || itinerary.bestTimeToVisit}</strong>
+                  </div>
+                  <div>
+                    <small>Outfit Tip</small>
+                    <span>{itinerary.weatherPreview?.clothingTip || 'Breathable cotton layers for daytime and a light jacket for evenings.'}</span>
+                  </div>
+                </div>
+              </section>
+
+              <section className="glass-panel">
+                <h3 className="flex items-center gap-2 text-lg font-bold text-white mb-3">
+                  <ShieldAlert className="w-5 h-5 text-[#58c7b6]" />
+                  Local Essentials &amp; Emergency
+                </h3>
+                <div className="essentials-list">
+                  <div>
+                    <small>Emergency &amp; Helpline</small>
+                    <strong>{itinerary.localEssentials?.emergencyNumbers || '112 (All-in-One) · 100 (Police) · 108 (Ambulance) · 1363 (Tourist Helpline)'}</strong>
+                  </div>
+                  <div>
+                    <small>Local Transport</small>
+                    <span>{itinerary.localEssentials?.localTransport || 'Use Metro, Uber/Ola, or pre-paid auto stands for transparent fares.'}</span>
+                  </div>
+                  <div>
+                    <small>Local Tip</small>
+                    <span>{itinerary.localEssentials?.languageTip || 'English & Hindi are widely understood; carry small UPI/cash change for street vendors.'}</span>
+                  </div>
+                </div>
+              </section>
+            </div>
 
             {/* Travel Tips Section */}
             <section className="glass-panel print-break">
@@ -1917,6 +2079,56 @@ ${JSON.stringify(itinerary)}`;
                 })()}
               </div>
             )}
+
+            {/* Quick Currency Converter & Emergency Essentials */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="glass-panel">
+                <h3 className="flex items-center gap-2 text-lg font-bold text-white mb-3">
+                  <Calculator className="w-5 h-5 text-[#f0b37e]" />
+                  Quick Currency Converter
+                </h3>
+                <p className="text-xs text-[#9fa4b5] mb-3">
+                  Type any amount in Indian Rupees (₹) to see instant USD &amp; EUR equivalents.
+                </p>
+                <div className="login-input-wrap mb-4">
+                  <IndianRupee className="w-4 h-4 login-input-icon" />
+                  <input
+                    type="number"
+                    min="0"
+                    value={calcInr}
+                    onChange={(e) => setCalcInr(e.target.value)}
+                    placeholder="Enter INR amount"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="calc-result-box">
+                    <small>US Dollar (USD)</small>
+                    <strong>{formatCurrencyValue(Number(calcInr) || 0, 'USD')}</strong>
+                  </div>
+                  <div className="calc-result-box">
+                    <small>Euro (EUR)</small>
+                    <strong>{formatCurrencyValue(Number(calcInr) || 0, 'EUR')}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="glass-panel">
+                <h3 className="flex items-center gap-2 text-lg font-bold text-white mb-3">
+                  <ShieldAlert className="w-5 h-5 text-[#58c7b6]" />
+                  Traveler Safety &amp; Helpline
+                </h3>
+                <div className="essentials-list">
+                  <div>
+                    <small>Emergency Numbers (India)</small>
+                    <strong>{itinerary?.localEssentials?.emergencyNumbers || '112 (Emergency) · 100 (Police) · 108 (Ambulance) · 1363 (Tourist Helpline)'}</strong>
+                  </div>
+                  <div>
+                    <small>Transit Tip</small>
+                    <span>{itinerary?.localEssentials?.localTransport || 'Use Metro, Uber/Ola, or official pre-paid taxi booths at airports & stations.'}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
@@ -2012,7 +2224,80 @@ ${JSON.stringify(itinerary)}`;
           </div>
         )}
 
-        {/* PAGE 7: DEDICATED SHARE, QR CODE, EMAIL & PDF PAGE */}
+        {/* PAGE 7: DEDICATED LOCAL ESSENTIALS & SAFETY PAGE */}
+        {page === 'essentials' && !loading && (
+          <div className="subpage-container no-print">
+            <div className="subpage-header-bar">
+              <button type="button" className="btn-ghost-dark" onClick={() => navigatePage(itinerary ? 'itinerary' : 'home')}>
+                <ArrowLeft className="w-4 h-4" />
+                {itinerary ? 'Back to Itinerary' : 'Back to Home'}
+              </button>
+              <span className="section-pill" style={{ marginBottom: 0 }}>Local Essentials</span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <section className="glass-panel">
+                <h2 className="flex items-center gap-2 text-xl font-bold text-white mb-4">
+                  <ShieldAlert className="w-5 h-5 text-[#58c7b6]" />
+                  {itinerary ? `Local Essentials · ${itinerary.destination}` : 'Local Essentials & Emergency'}
+                </h2>
+                <div className="essentials-list">
+                  <div>
+                    <small>Emergency &amp; Helpline</small>
+                    <strong>{itinerary?.localEssentials?.emergencyNumbers || '112 (All-in-One) · 100 (Police) · 108 (Ambulance) · 1363 (Tourist Helpline)'}</strong>
+                  </div>
+                  <div>
+                    <small>Local Transport</small>
+                    <span>{itinerary?.localEssentials?.localTransport || 'Use Metro, Uber/Ola, or official pre-paid taxi booths for transparent fares.'}</span>
+                  </div>
+                  <div>
+                    <small>Language &amp; Etiquette</small>
+                    <span>{itinerary?.localEssentials?.languageTip || 'English & Hindi are widely understood; keep small UPI/cash change handy.'}</span>
+                  </div>
+                </div>
+              </section>
+
+              <section className="glass-panel">
+                <h2 className="flex items-center gap-2 text-xl font-bold text-white mb-4">
+                  <CloudSun className="w-5 h-5 text-[#f0b37e]" />
+                  Weather &amp; Currency Converter
+                </h2>
+                <div className="essentials-list mb-5">
+                  <div>
+                    <small>Expected Weather</small>
+                    <strong>{itinerary?.weatherPreview?.temperatureRange || '18°C – 28°C'} · {itinerary?.weatherPreview?.condition || 'Pleasant travel weather'}</strong>
+                  </div>
+                  <div>
+                    <small>Outfit Tip</small>
+                    <span>{itinerary?.weatherPreview?.clothingTip || 'Breathable layers for daytime and a light jacket for evenings.'}</span>
+                  </div>
+                </div>
+                <div className="login-input-wrap mb-3">
+                  <IndianRupee className="w-4 h-4 login-input-icon" />
+                  <input
+                    type="number"
+                    min="0"
+                    value={calcInr}
+                    onChange={(e) => setCalcInr(e.target.value)}
+                    placeholder="Enter INR amount"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="calc-result-box">
+                    <small>USD ($)</small>
+                    <strong>{formatCurrencyValue(Number(calcInr) || 0, 'USD')}</strong>
+                  </div>
+                  <div className="calc-result-box">
+                    <small>EUR (€)</small>
+                    <strong>{formatCurrencyValue(Number(calcInr) || 0, 'EUR')}</strong>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        )}
+
+        {/* PAGE 8: DEDICATED SHARE, QR CODE, EMAIL & PDF PAGE */}
         {page === 'share' && !loading && (
           <div className="subpage-container no-print">
             <div className="subpage-header-bar">
@@ -2081,6 +2366,56 @@ ${JSON.stringify(itinerary)}`;
                 </div>
               </div>
             )}
+
+            {/* Quick Currency Converter & Emergency Essentials */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="glass-panel">
+                <h3 className="flex items-center gap-2 text-lg font-bold text-white mb-3">
+                  <Calculator className="w-5 h-5 text-[#f0b37e]" />
+                  Quick Currency Converter
+                </h3>
+                <p className="text-xs text-[#9fa4b5] mb-3">
+                  Type any amount in Indian Rupees (₹) to see instant USD &amp; EUR equivalents.
+                </p>
+                <div className="login-input-wrap mb-4">
+                  <IndianRupee className="w-4 h-4 login-input-icon" />
+                  <input
+                    type="number"
+                    min="0"
+                    value={calcInr}
+                    onChange={(e) => setCalcInr(e.target.value)}
+                    placeholder="Enter INR amount"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="calc-result-box">
+                    <small>US Dollar (USD)</small>
+                    <strong>{formatCurrencyValue(Number(calcInr) || 0, 'USD')}</strong>
+                  </div>
+                  <div className="calc-result-box">
+                    <small>Euro (EUR)</small>
+                    <strong>{formatCurrencyValue(Number(calcInr) || 0, 'EUR')}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="glass-panel">
+                <h3 className="flex items-center gap-2 text-lg font-bold text-white mb-3">
+                  <ShieldAlert className="w-5 h-5 text-[#58c7b6]" />
+                  Traveler Safety &amp; Helpline
+                </h3>
+                <div className="essentials-list">
+                  <div>
+                    <small>Emergency Numbers (India)</small>
+                    <strong>{itinerary?.localEssentials?.emergencyNumbers || '112 (Emergency) · 100 (Police) · 108 (Ambulance) · 1363 (Tourist Helpline)'}</strong>
+                  </div>
+                  <div>
+                    <small>Transit Tip</small>
+                    <span>{itinerary?.localEssentials?.localTransport || 'Use Metro, Uber/Ola, or official pre-paid taxi booths at airports & stations.'}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
@@ -2468,6 +2803,38 @@ ${JSON.stringify(itinerary)}`;
           <div className="footer-watermark" aria-hidden="true">wayfare</div>
         </div>
       </footer>
+
+      {/* Install App (PWA) Instructions Modal */}
+      {showInstallModal && (
+        <div className="api-modal-backdrop no-print" role="dialog" aria-modal="true" aria-label="Install Wayfare App">
+          <div className="api-modal-card">
+            <div className="history-drawer-top">
+              <div>
+                <span className="section-pill" style={{ marginBottom: '.4rem' }}>Mobile &amp; Desktop App</span>
+                <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#fff' }}>Install Wayfare App</h3>
+              </div>
+              <button
+                type="button"
+                className="history-close-btn"
+                onClick={() => setShowInstallModal(false)}
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="essentials-list" style={{ marginTop: '1rem' }}>
+              <div>
+                <small>Android / Chrome / Edge</small>
+                <span>Tap browser menu (⋮) → <strong>Install app</strong> or <strong>Add to Home screen</strong>.</span>
+              </div>
+              <div>
+                <small>iPhone / iPad (Safari)</small>
+                <span>Tap the <strong>Share</strong> icon (□↑) → scroll down and tap <strong>Add to Home Screen</strong>.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Shareable Trip Card & QR Code Modal */}
       {showShareModal && itinerary && (
