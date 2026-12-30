@@ -1,0 +1,1763 @@
+import React, { useState } from 'react';
+import {
+  MapPin,
+  Calendar,
+  Sparkles,
+  Search,
+  ChevronDown,
+  Compass,
+  Utensils,
+  Landmark,
+  Palmtree,
+  Music,
+  ShoppingBag,
+  Hotel,
+  Sun,
+  Sunset,
+  Moon,
+  Clock,
+  IndianRupee,
+  Lightbulb,
+  Printer,
+  RotateCcw,
+  Star,
+  AlertCircle,
+  Plane,
+  CheckCircle2,
+  LogOut,
+  User,
+  Bookmark,
+  BookmarkCheck,
+  Copy,
+  Check,
+  Trash2,
+  ExternalLink,
+  Users,
+  Wallet,
+  Plus,
+  Minus,
+  UtensilsCrossed,
+  HelpCircle,
+  Send,
+  Loader2,
+  X
+} from 'lucide-react';
+import LoginPage from './LoginPage.jsx';
+import HeritageBackdrop from './HeritageBackdrop.jsx';
+
+// Interest tags
+const INTEREST_TAGS = [
+  { id: 'Adventure', label: 'Adventure', icon: Compass },
+  { id: 'Food & Dining', label: 'Food & Dining', icon: Utensils },
+  { id: 'Culture', label: 'Culture', icon: Landmark },
+  { id: 'Relaxation', label: 'Relaxation', icon: Palmtree },
+  { id: 'Nightlife', label: 'Nightlife', icon: Music },
+  { id: 'Shopping', label: 'Shopping', icon: ShoppingBag }
+];
+
+const BUDGET_TIERS = ['Budget', 'Mid-range', 'Luxury'];
+const TRAVELER_TYPES = ['Solo', 'Couple', 'Family', 'Friends'];
+
+const INSPIRE_PLACES = [
+  {
+    city: 'Agra',
+    title: 'Taj Mahal, Agra',
+    vibe: 'Misty sunrise marble & Mughal gardens',
+    image: '/images/taj-mahal.jpg',
+    era: '1632 – 1653 CE',
+    builtBy: 'Emperor Shah Jahan · Architect Ustad Ahmad Lahori',
+    history:
+      'Commissioned in 1632 by Mughal Emperor Shah Jahan as an eternal mausoleum for his beloved wife Mumtaz Mahal, the Taj Mahal stands on the southern bank of the Yamuna River. Over 20,000 artisans crafted its ivory-white Makrana marble dome, symmetrical Charbagh gardens, and intricate pietra dura floral inlays.',
+    highlights: [
+      'UNESCO World Heritage Site & one of the New Seven Wonders of the World',
+      'Marble subtly shifts hue from soft pink at dawn to milky white at noon and gold by moonlight',
+      'Optical symmetry: the four minarets tilt slightly outward to protect the main tomb'
+    ]
+  },
+  {
+    city: 'Delhi',
+    title: 'Red Fort, Delhi',
+    vibe: 'Crimson sandstone & heritage lanes',
+    image: '/images/red-fort.jpg',
+    era: '1638 – 1648 CE',
+    builtBy: 'Emperor Shah Jahan · Architect Ustad Ahmad Lahori',
+    history:
+      'Built as the imperial palace of Shahjahanabad—the new Mughal capital—Lal Qila served as the seat of Mughal power for nearly 200 years. Its massive 2.4 km red sandstone walls enclose marble pavilions like Diwan-i-Khas and Moti Masjid, and today it hosts India’s Independence Day address every August 15.',
+    highlights: [
+      'Iconic Lahori Gate entrance facing Chandni Chowk’s historic bazaar',
+      'Fuses Persian, Timurid, and Indian architectural traditions inside royal courtyards',
+      'Evening Sound & Light Show brings Mughal & freedom-struggle history to life'
+    ]
+  },
+  {
+    city: 'New Delhi',
+    title: 'India Gate, New Delhi',
+    vibe: 'Golden twilight boulevards & cafés',
+    image: '/images/india-gate.jpg',
+    era: '1921 – 1931 CE',
+    builtBy: 'Designed by Sir Edwin Lutyens',
+    history:
+      'Standing 42 meters tall at the ceremonial heart of Kartavya Path, India Gate was erected as a solemn war memorial honoring over 70,000 Indian Army soldiers who fell during World War I and the Third Anglo-Afghan War. More than 13,000 names are inscribed directly onto its pale Bharatpur stone arch.',
+    highlights: [
+      'Inspired by Paris’s Arc de Triomphe, anchoring Lutyens’ New Delhi axis',
+      'Adjacent Amar Jawan Jyoti & National War Memorial honor India’s armed forces',
+      'Surrounding lawns and illuminated water channels come alive at golden twilight'
+    ]
+  },
+  {
+    city: 'Jaipur',
+    title: 'Hawa Mahal, Jaipur',
+    vibe: 'Pink City palaces & rooftop sunsets',
+    image: '/images/hawa-mahal.jpg',
+    era: '1799 CE',
+    builtBy: 'Maharaja Sawai Pratap Singh · Architect Lal Chand Ustad',
+    history:
+      'Known as the "Palace of Winds," Hawa Mahal rises five stories in pink and red sandstone like the crown of Lord Krishna. Built in 1799, its honeycomb facade features 953 delicately carved jharokhas (latticed windows) that channel cool breezes via the Venturi effect while allowing royal women to observe street festivals unseen.',
+    highlights: [
+      '953 jharokha windows create natural air-conditioning during Rajasthan summers',
+      'Unique five-story pyramidal facade with no foundation—standing at 15 meters high',
+      'Top levels offer sweeping views of Jantar Mantar, City Palace, and Nahargarh Fort'
+    ]
+  }
+];
+
+const FAQ_ITEMS = [
+  {
+    q: 'How does Wayfare AI Trip Planner work?',
+    a: 'Enter your destination, dates, travel style, and budget tier. Gemini AI crafts a personalized day-by-day itinerary with stays, activities, and Indian Rupee (INR) estimates.'
+  },
+  {
+    q: 'Can I save my generated trips and reopen them later?',
+    a: 'Yes! Once logged in with your email, click "Save Trip" on any itinerary. Your saved trips stay linked to your account in your workspace.'
+  },
+  {
+    q: 'Are all prices and budgets shown in Indian Rupees?',
+    a: 'Yes, every stay, activity, and total trip estimate is formatted in INR (₹) so you can budget effortlessly.'
+  },
+  {
+    q: 'Can I export or share my itinerary?',
+    a: 'You can copy a clean text summary with one click using "Copy Summary", or use "Print / Save PDF" to export a print-ready copy.'
+  }
+];
+
+// Popular destination suggestions for quick fill
+const POPULAR_DESTINATIONS = ['Tokyo', 'Goa', 'Manali', 'Paris', 'Bali', 'Kyoto'];
+const DESTINATION_SUGGESTIONS = [
+  ...POPULAR_DESTINATIONS,
+  'Agra',
+  'Amsterdam',
+  'Athens',
+  'Bangkok',
+  'Barcelona',
+  'Cairo',
+  'Cape Town',
+  'Dubai',
+  'Jaipur',
+  'Jaisalmer',
+  'Kerala',
+  'London',
+  'Maldives',
+  'Mumbai',
+  'New York',
+  'Prague',
+  'Rome',
+  'Singapore',
+  'Sydney',
+  'Udaipur',
+  'Vancouver',
+  'Varanasi',
+  'Vienna',
+  'Zanzibar'
+];
+
+const AUTH_STORAGE_KEY = 'wayfare_current_user';
+
+function getInitialUser() {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY) || sessionStorage.getItem(AUTH_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function getSavedTripsKey(email) {
+  return `wayfare_saved_trips_${email.toLowerCase()}`;
+}
+
+function loadSavedTrips(email) {
+  if (!email) return [];
+  try {
+    const raw = localStorage.getItem(getSavedTripsKey(email));
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+// Main Application Component
+export default function App() {
+  // Auth State
+  const [user, setUser] = useState(getInitialUser);
+
+  // Form State
+  const [destination, setDestination] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [travelOptions, setTravelOptions] = useState(['hotel']);
+  const [travelStyle, setTravelStyle] = useState('Culture');
+  const [budgetTier, setBudgetTier] = useState('Mid-range');
+  const [travelers, setTravelers] = useState('Couple');
+  const [showDestinationSuggestions, setShowDestinationSuggestions] = useState(false);
+  const [activeDestinationSuggestion, setActiveDestinationSuggestion] = useState(-1);
+
+  // UI & API State
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [itinerary, setItinerary] = useState(null);
+  const [activeDay, setActiveDay] = useState(1);
+  const [savedTrips, setSavedTrips] = useState(() => loadSavedTrips(getInitialUser()?.email));
+  const [copied, setCopied] = useState(false);
+  const [currentTripId, setCurrentTripId] = useState(null);
+  const [activeInspire, setActiveInspire] = useState(0);
+  const [openFaq, setOpenFaq] = useState(0);
+  const [selectedHistory, setSelectedHistory] = useState(null);
+  const [tabletTab, setTabletTab] = useState('Planner');
+  const [quickQuery, setQuickQuery] = useState('');
+  const [quickLoading, setQuickLoading] = useState(false);
+  const [quickAnswer, setQuickAnswer] = useState(null);
+  const [quickError, setQuickError] = useState(null);
+
+  const handleQuickAsk = async (e) => {
+    e.preventDefault();
+    const trimmed = quickQuery.trim();
+    if (!trimmed || quickLoading) return;
+
+    const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
+    if (!apiKey) {
+      setQuickError('Gemini API key missing in .env (VITE_GEMINI_API_KEY).');
+      return;
+    }
+
+    setQuickLoading(true);
+    setQuickError(null);
+    setQuickAnswer(null);
+
+    try {
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const prompt = `You are Wayfare, a concise, helpful Indian travel assistant.
+Active focus tab: ${tabletTab}.
+User question: "${trimmed}"
+Reply in 3-4 concise bullet points or 2 short sentences with practical travel advice and approximate costs in Indian Rupees (₹) where relevant. Keep it under 90 words.`;
+
+      const result = await fetchWithBackoff(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }]
+        })
+      });
+
+      const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error('No response from Gemini.');
+      setQuickAnswer({ question: trimmed, text });
+    } catch (err) {
+      setQuickError(err instanceof Error ? err.message : 'Unable to reach Gemini right now.');
+    } finally {
+      setQuickLoading(false);
+    }
+  };
+
+  const handleLogin = (userData, rememberMe = true) => {
+    const payload = JSON.stringify(userData);
+    if (rememberMe) {
+      localStorage.setItem(AUTH_STORAGE_KEY, payload);
+      sessionStorage.removeItem(AUTH_STORAGE_KEY);
+    } else {
+      sessionStorage.setItem(AUTH_STORAGE_KEY, payload);
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+    }
+    setUser(userData);
+    setSavedTrips(loadSavedTrips(userData.email));
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+    sessionStorage.removeItem(AUTH_STORAGE_KEY);
+    setUser(null);
+    setSavedTrips([]);
+    setItinerary(null);
+    setCurrentTripId(null);
+  };
+
+  if (!user) {
+    return <LoginPage onLogin={handleLogin} />;
+  }
+
+  const today = new Date();
+  today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+  const minimumDate = today.toISOString().slice(0, 10);
+  const tripDays = fromDate && toDate
+    ? Math.round((Date.parse(toDate) - Date.parse(fromDate)) / 86400000) + 1
+    : 0;
+  const formatTripDate = (date) => {
+    const [year, month, day] = date.split('-').map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+  };
+
+  const selectDestination = (value) => {
+    setDestination(value);
+    setShowDestinationSuggestions(false);
+    setActiveDestinationSuggestion(-1);
+  };
+
+  // Exponential backoff fetch helper for Gemini API
+  const fetchWithBackoff = async (url, options, retries = 3, delay = 1000) => {
+    for (let i = 0; i < retries; i++) {
+      try {
+        const response = await fetch(url, options);
+        if (!response.ok) {
+          const responseBody = await response.json().catch(() => null);
+          const error = new Error(
+            responseBody?.error?.message || `Gemini API returned HTTP ${response.status}.`
+          );
+          error.status = response.status;
+          throw error;
+        }
+        return await response.json();
+      } catch (err) {
+        const isRetryable = !err.status || err.status === 429 || err.status >= 500;
+        if (!isRetryable || i === retries - 1) throw err;
+        await new Promise((res) => setTimeout(res, delay * Math.pow(2, i)));
+      }
+    }
+  };
+
+  // Generate AI Trip Itinerary using Gemini 3 Flash
+  const handleGenerateItinerary = async (e) => {
+    e.preventDefault();
+    if (!destination.trim()) {
+      setError('Please enter a destination to plan your trip.');
+      return;
+    }
+    if (!fromDate || !toDate || toDate < fromDate) {
+      setError('Choose a valid start and end date for your trip.');
+      return;
+    }
+
+    setError(null);
+    setLoading(true);
+    setItinerary(null);
+    setActiveDay(1);
+
+    const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
+    if (!apiKey) {
+      setError('A Gemini API key is missing. Add VITE_GEMINI_API_KEY to a local .env file and restart the app.');
+      setLoading(false);
+      return;
+    }
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+    const selectedTravelOptions = travelOptions.length > 0
+      ? travelOptions.join(', ')
+      : 'No specific transport or stay preference';
+
+    const prompt = `Create a detailed, realistic ${tripDays}-day travel itinerary for ${destination}, from ${fromDate} to ${toDate}.
+Currency requirements:
+- Express every amount in Indian Rupees (INR), using the ₹ symbol.
+- Convert destination-local prices to approximate INR values.
+- Do not use USD, dollar signs, or other currencies.
+Travel details:
+- Travelers: ${travelers}
+- Budget tier: ${budgetTier}
+- Transport and stay preferences: ${selectedTravelOptions}. Recommend practical options for the selected transport modes.
+- Travel style: ${travelStyle}
+
+Include:
+1. A catchy trip title and short overview.
+2. Best time to visit and estimated total trip cost range.
+3. If Hotel is selected, recommend 3 stays at varied price points with estimated price per night, rating, neighborhood, and short description. Otherwise return an empty hotels array.
+4. A day-by-day plan for exactly ${tripDays} days, covering ${fromDate} through ${toDate}. Each day must have a theme, morning activity, afternoon activity, and evening activity. Each activity needs a place name, vivid description, estimated cost (including ticket/food), and suggested duration.
+5. 4 practical local travel tips.`;
+
+    const payload = {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: 'OBJECT',
+          properties: {
+            tripTitle: { type: 'STRING' },
+            destination: { type: 'STRING' },
+            summary: { type: 'STRING' },
+            bestTimeToVisit: { type: 'STRING' },
+            estimatedTotalCost: { type: 'STRING' },
+            hotels: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  name: { type: 'STRING' },
+                  pricePerNight: { type: 'STRING' },
+                  rating: { type: 'STRING' },
+                  neighborhood: { type: 'STRING' },
+                  description: { type: 'STRING' }
+                },
+                required: ['name', 'pricePerNight', 'rating', 'neighborhood', 'description']
+              }
+            },
+            days: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  dayNumber: { type: 'INTEGER' },
+                  theme: { type: 'STRING' },
+                  morning: {
+                    type: 'OBJECT',
+                    properties: {
+                      place: { type: 'STRING' },
+                      description: { type: 'STRING' },
+                      estimatedCost: { type: 'STRING' },
+                      duration: { type: 'STRING' }
+                    },
+                    required: ['place', 'description', 'estimatedCost', 'duration']
+                  },
+                  afternoon: {
+                    type: 'OBJECT',
+                    properties: {
+                      place: { type: 'STRING' },
+                      description: { type: 'STRING' },
+                      estimatedCost: { type: 'STRING' },
+                      duration: { type: 'STRING' }
+                    },
+                    required: ['place', 'description', 'estimatedCost', 'duration']
+                  },
+                  evening: {
+                    type: 'OBJECT',
+                    properties: {
+                      place: { type: 'STRING' },
+                      description: { type: 'STRING' },
+                      estimatedCost: { type: 'STRING' },
+                      duration: { type: 'STRING' }
+                    },
+                    required: ['place', 'description', 'estimatedCost', 'duration']
+                  }
+                },
+                required: ['dayNumber', 'theme', 'morning', 'afternoon', 'evening']
+              }
+            },
+            travelTips: {
+              type: 'ARRAY',
+              items: { type: 'STRING' }
+            }
+          },
+          required: [
+            'tripTitle',
+            'destination',
+            'summary',
+            'bestTimeToVisit',
+            'estimatedTotalCost',
+            'hotels',
+            'days',
+            'travelTips'
+          ]
+        }
+      }
+    };
+
+    try {
+      const result = await fetchWithBackoff(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) {
+        throw new Error('Empty response received from Gemini AI.');
+      }
+
+      const parsedData = JSON.parse(rawText);
+      setItinerary(parsedData);
+      setCurrentTripId(null);
+    } catch (err) {
+      if (err.status === 400) {
+        setError(`Gemini rejected the request. Check the selected model and request format. ${err.message}`);
+      } else if (err.status === 401 || err.status === 403) {
+        setError('Gemini access was denied. Check that the API key is valid and Gemini API access is enabled for its Google Cloud project.');
+      } else if (err.status === 404) {
+        setError('The configured Gemini model was not found. Check the model name supported by your API key.');
+      } else if (err.status === 429) {
+        setError('Gemini rate or usage limit reached. Wait a little, then try again or check the project quota.');
+      } else {
+        setError(
+          err instanceof Error
+            ? `Unable to reach Gemini: ${err.message}`
+            : 'Unable to reach Gemini. Check your internet connection and try again.'
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Reset to form view
+  const handleReset = () => {
+    setItinerary(null);
+    setCurrentTripId(null);
+    setError(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Print / Save PDF handler
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const persistSavedTrips = (nextTrips) => {
+    setSavedTrips(nextTrips);
+    if (user?.email) {
+      localStorage.setItem(getSavedTripsKey(user.email), JSON.stringify(nextTrips));
+    }
+  };
+
+  const handleSaveTrip = () => {
+    if (!itinerary || !user?.email) return;
+    if (currentTripId && savedTrips.some((t) => t.id === currentTripId)) return;
+    const id = `${Date.now()}`;
+    const entry = {
+      id,
+      savedAt: new Date().toISOString(),
+      fromDate,
+      toDate,
+      tripDays,
+      budgetTier,
+      travelers,
+      travelStyle,
+      itinerary
+    };
+    persistSavedTrips([entry, ...savedTrips]);
+    setCurrentTripId(id);
+  };
+
+  const handleOpenSavedTrip = (entry) => {
+    setDestination(entry.itinerary.destination || '');
+    setFromDate(entry.fromDate || '');
+    setToDate(entry.toDate || '');
+    setBudgetTier(entry.budgetTier || 'Mid-range');
+    setTravelers(entry.travelers || 'Couple');
+    setTravelStyle(entry.travelStyle || 'Culture');
+    setItinerary(entry.itinerary);
+    setCurrentTripId(entry.id);
+    setActiveDay(1);
+    setError(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleDeleteSavedTrip = (id) => {
+    persistSavedTrips(savedTrips.filter((t) => t.id !== id));
+    if (currentTripId === id) setCurrentTripId(null);
+  };
+
+  const handleCopyItinerary = async () => {
+    if (!itinerary) return;
+    const lines = [
+      `${itinerary.tripTitle} (${itinerary.destination})`,
+      `${tripDays} Days | ${formatTripDate(fromDate)} - ${formatTripDate(toDate)} | Est. ${itinerary.estimatedTotalCost}`,
+      '',
+      itinerary.summary,
+      '',
+      ...(itinerary.days || []).flatMap((d) => [
+        `Day ${d.dayNumber}: ${d.theme}`,
+        `  Morning: ${d.morning?.place} (${d.morning?.duration}, ${d.morning?.estimatedCost})`,
+        `  Afternoon: ${d.afternoon?.place} (${d.afternoon?.duration}, ${d.afternoon?.estimatedCost})`,
+        `  Evening: ${d.evening?.place} (${d.evening?.duration}, ${d.evening?.estimatedCost})`,
+        ''
+      ])
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setError('Could not copy to clipboard.');
+    }
+  };
+
+  const destinationQuery = destination.trim();
+  const matchedDestinations = destinationQuery
+    ? DESTINATION_SUGGESTIONS.filter((place) =>
+        place.toLowerCase().includes(destinationQuery.toLowerCase())
+      ).slice(0, 5)
+    : POPULAR_DESTINATIONS;
+  const hasExactDestination = matchedDestinations.some(
+    (place) => place.toLowerCase() === destinationQuery.toLowerCase()
+  );
+  const destinationOptions = [
+    ...matchedDestinations.map((place) => ({ value: place, label: place })),
+    ...(destinationQuery && !hasExactDestination
+      ? [{ value: destinationQuery, label: `Use “${destinationQuery}”` }]
+      : [])
+  ];
+  const travelOptionChoices = [
+    { id: 'bus', label: 'Bus' },
+    { id: 'flight', label: 'Flight' },
+    { id: 'train', label: 'Train' },
+    { id: 'hotel', label: 'Hotel' }
+  ];
+
+  const handleDestinationKeyDown = (event) => {
+    if (event.key === 'ArrowDown' && showDestinationSuggestions) {
+      event.preventDefault();
+      setActiveDestinationSuggestion((index) =>
+        Math.min(index + 1, destinationOptions.length - 1)
+      );
+    } else if (event.key === 'ArrowUp' && showDestinationSuggestions) {
+      event.preventDefault();
+      setActiveDestinationSuggestion((index) => Math.max(index - 1, 0));
+    } else if (event.key === 'Escape') {
+      setShowDestinationSuggestions(false);
+      setActiveDestinationSuggestion(-1);
+    } else if (
+      event.key === 'Enter' &&
+      showDestinationSuggestions &&
+      activeDestinationSuggestion >= 0
+    ) {
+      event.preventDefault();
+      selectDestination(destinationOptions[activeDestinationSuggestion].value);
+    }
+  };
+
+  return (
+    <div className="app-scene">
+      <HeritageBackdrop />
+
+      <nav className="site-nav no-print" aria-label="Main navigation">
+        <div className="hero-nav">
+          <a className="brand-lockup" href="#top" aria-label="Wayfare home">
+            <span className="brand-symbol"><Plane className="w-4 h-4" /></span>
+            <span className="brand-name">Wayfare<span>AI TRIP PLANNER</span></span>
+          </a>
+          <div className="hero-nav-links">
+            <a href="#how-it-works">How It Works</a>
+            <a href="#planner">Planner</a>
+            <a href="#inspire">Destinations</a>
+            <a href="#faq">FAQ</a>
+            {savedTrips.length > 0 && (
+              <a href="#saved-trips">Saved ({savedTrips.length})</a>
+            )}
+            <div className="nav-user-group">
+              <span className="nav-user-pill" title={user.email}>
+                <User className="w-3.5 h-3.5" />
+                <span>{user.email}</span>
+              </span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="nav-logout-btn"
+                title="Log out"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Log out</span>
+              </button>
+            </div>
+            <a className="nav-action" href="#planner">Start Planning</a>
+          </div>
+        </div>
+      </nav>
+
+      {/* Hero Section + 3D Tablet Showcase */}
+      <header id="top" className="touri-hero no-print">
+        <div className="touri-hero-inner">
+          <span className="section-pill">
+            <Sparkles className="w-3.5 h-3.5" />
+            AI-Powered Travel Planning
+          </span>
+          <h1 className="hero-title-main">
+            Your AI trip planner with one-click planning
+          </h1>
+          <p className="hero-sub-main">
+            Tell us where you’re headed and your pace. Gemini shapes a personal, day-by-day plan
+            with curated stays, local discoveries, and costs in Indian rupees.
+          </p>
+          <a className="hero-cta-btn" href="#planner">
+            Start Planning <span aria-hidden="true">↘</span>
+          </a>
+
+          <div className="tablet-stage">
+            <div className="tablet-frame">
+              <div className="tablet-topbar">
+                <div className="tablet-pills">
+                  {['Planner', 'Stays', 'Routes', 'INR Budget'].map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      className={tabletTab === tab ? 'active' : ''}
+                      onClick={() => setTabletTab(tab)}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                </div>
+                <span>Signed in as {user.name || user.email}</span>
+              </div>
+              <div className="tablet-body">
+                <div className="tablet-ai-panel">
+                  <div>
+                    <div className="ai-orb" />
+                    <h3>
+                      Hello {user.name || 'Traveler'}, your AI travel companion is ready.
+                    </h3>
+                    {!quickAnswer && !quickError && (
+                      <p>
+                        Ask anything about destinations, stays, routes, or INR budgets — powered by Gemini AI.
+                      </p>
+                    )}
+
+                    {quickError && (
+                      <div className="tablet-ai-error">{quickError}</div>
+                    )}
+
+                    {quickAnswer && (
+                      <div className="tablet-ai-response">
+                        <div className="tablet-ai-q">“{quickAnswer.question}”</div>
+                        <div className="tablet-ai-a">{quickAnswer.text}</div>
+                        <button
+                          type="button"
+                          className="tablet-plan-link"
+                          onClick={() => {
+                            selectDestination(quickAnswer.question);
+                            document.querySelector('#planner')?.scrollIntoView({ behavior: 'smooth' });
+                          }}
+                        >
+                          Build full itinerary ↓
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <form onSubmit={handleQuickAsk} className="tablet-search-form">
+                    <Search className="w-4 h-4 tablet-search-icon" />
+                    <input
+                      type="text"
+                      value={quickQuery}
+                      onChange={(e) => setQuickQuery(e.target.value)}
+                      placeholder="Ask Gemini: e.g. Best stays in Jaipur under ₹4000..."
+                      aria-label="Ask Gemini travel assistant"
+                    />
+                    <button
+                      type="submit"
+                      className="tablet-search-btn"
+                      disabled={quickLoading || !quickQuery.trim()}
+                      aria-label="Ask Gemini AI"
+                    >
+                      {quickLoading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Send className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </form>
+                </div>
+                <div className="tablet-cards-grid">
+                  {INSPIRE_PLACES.map((place) => (
+                    <button
+                      key={place.city}
+                      type="button"
+                      className="tablet-photo-card"
+                      style={{ backgroundImage: `url("${place.image}")` }}
+                      onClick={() => {
+                        selectDestination(place.city);
+                        document.querySelector('#planner')?.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                    >
+                      <div>
+                        <strong>{place.title}</strong>
+                        <span>Click to plan →</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="page-shell">
+        {/* Error Alert Banner */}
+        {error && (
+          <div className="mb-6 p-4 rounded-2xl bg-red-950/70 border border-red-400/30 flex items-start gap-3 text-red-200 no-print">
+            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+            <div className="text-sm font-medium">{error}</div>
+          </div>
+        )}
+
+        {/* How It Works (3 Alternating Rows) */}
+        <section className="section-block no-print" id="how-it-works">
+          <div className="section-center-head">
+            <span className="section-pill">Simple Process</span>
+            <h2>How It Works</h2>
+            <p>Three effortless steps from inspiration to a complete, print-ready travel plan.</p>
+          </div>
+
+          <div className="how-rows">
+            <div className="how-row">
+              <div className="how-row-copy">
+                <h3>Tell us how you feel. We’ll handle the rest.</h3>
+                <p>
+                  Choose your dates, travel style, group, and budget tier. Gemini shapes every
+                  morning, afternoon, and evening around your pace.
+                </p>
+              </div>
+              <div className="collage-3d">
+                <div className="collage-tile" style={{ backgroundImage: 'url("/images/taj-mahal.jpg")' }} />
+                <div className="collage-tile" style={{ backgroundImage: 'url("/images/red-fort.jpg")' }} />
+                <div className="collage-tile" style={{ backgroundImage: 'url("/images/india-gate.jpg")' }} />
+                <div className="collage-tile" style={{ backgroundImage: 'url("/images/hawa-mahal.jpg")' }} />
+              </div>
+            </div>
+
+            <div className="how-row">
+              <div className="overlap-3d">
+                <div className="overlap-card-main" style={{ backgroundImage: 'url("/images/taj-mahal.jpg")' }}>
+                  <span>Taj Mahal · Agra</span>
+                </div>
+                <div className="overlap-card-sub" style={{ backgroundImage: 'url("/images/red-fort.jpg")' }} />
+              </div>
+              <div className="how-row-copy">
+                <h3>No Templates. Just your trip.</h3>
+                <p>
+                  Every itinerary is generated fresh for your exact dates, preferred transport, and
+                  INR budget — never a generic copy-paste list.
+                </p>
+              </div>
+            </div>
+
+            <div className="how-row">
+              <div className="how-row-copy">
+                <h3>Plan Together, Travel Together</h3>
+                <p>
+                  Save trips to your email workspace, copy a clean summary for friends in one click,
+                  or export a PDF before you head out.
+                </p>
+              </div>
+              <div className="phone-tilt-card">
+                <div className="ai-orb" style={{ margin: '0 auto' }} />
+                <h4>Ready in seconds</h4>
+                <p>Stays, local food, Google Maps links, and realistic ₹ INR costs in one place.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* VIEW 1: Loading Skeleton */}
+        {loading && (
+          <div className="loading-3d bg-white rounded-3xl shadow-xl border border-slate-100 p-6 sm:p-10 animate-pulse">
+            <div className="flex flex-col items-center justify-center text-center mb-10">
+              <div className="loading-plane w-16 h-16 rounded-2xl bg-indigo-100 flex items-center justify-center mb-4">
+                <Plane className="w-8 h-8 text-indigo-600 animate-bounce" />
+              </div>
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-800 mb-2">
+                Crafting your {tripDays}-day trip to {destination}...
+              </h2>
+              <p className="text-sm text-slate-500 max-w-md">
+                Gemini AI is finding thoughtful stays, local discoveries, and good places to eat.
+              </p>
+            </div>
+
+            {/* Skeleton Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-32 bg-slate-100 rounded-2xl" />
+              ))}
+            </div>
+            <div className="space-y-4">
+              <div className="h-12 bg-slate-100 rounded-xl w-full sm:w-2/3" />
+              <div className="h-28 bg-slate-100 rounded-2xl" />
+              <div className="h-28 bg-slate-100 rounded-2xl" />
+              <div className="h-28 bg-slate-100 rounded-2xl" />
+            </div>
+          </div>
+        )}
+
+        {/* VIEW 1.5: Saved Trips Workspace */}
+        {!loading && !itinerary && savedTrips.length > 0 && (
+          <section className="saved-trips-section no-print" id="saved-trips" aria-labelledby="saved-trips-heading">
+            <div className="saved-trips-header">
+              <div>
+                <span className="section-eyebrow">YOUR SAVED TRIPS</span>
+                <h2 id="saved-trips-heading">Pick up where you left off</h2>
+              </div>
+              <span className="saved-count-badge">{savedTrips.length} saved</span>
+            </div>
+            <div className="saved-trips-grid">
+              {savedTrips.map((entry) => (
+                <article key={entry.id} className="saved-trip-card">
+                  <div className="saved-trip-top">
+                    <span className="saved-trip-meta">
+                      {entry.tripDays} Days · {entry.budgetTier} · {entry.travelers}
+                    </span>
+                    <button
+                      type="button"
+                      className="saved-delete-btn"
+                      onClick={() => handleDeleteSavedTrip(entry.id)}
+                      aria-label={`Delete ${entry.itinerary.tripTitle}`}
+                      title="Delete saved trip"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <h3>{entry.itinerary.tripTitle}</h3>
+                  <p className="saved-trip-dest">
+                    <MapPin className="w-3.5 h-3.5" />
+                    {entry.itinerary.destination} · {entry.itinerary.estimatedTotalCost}
+                  </p>
+                  <button
+                    type="button"
+                    className="saved-open-btn"
+                    onClick={() => handleOpenSavedTrip(entry)}
+                  >
+                    Open itinerary <span aria-hidden="true">→</span>
+                  </button>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* VIEW 2: Trip Planning Form */}
+        {!loading && !itinerary && (
+          <form
+            onSubmit={handleGenerateItinerary}
+            id="planner"
+            className="planner-glass-card"
+          >
+              <div className="search-heading">
+                <div>
+                  <span className="section-eyebrow">YOUR NEXT ADVENTURE</span>
+                  <h2>Let’s plan somewhere wonderful</h2>
+                  <p>Choose your dates and destination. We’ll take it from there.</p>
+                </div>
+                <span className="ai-badge"><Sparkles className="w-4 h-4" /> AI powered</span>
+              </div>
+            <div className="search-fields">
+              <div className="search-field">
+                <label htmlFor="trip-from-date">From date</label>
+                <div className="search-control-wrap">
+                  <input
+                    className="search-control"
+                    id="trip-from-date"
+                    type="date"
+                    min={minimumDate}
+                    value={fromDate}
+                    onChange={(event) => {
+                      const nextFromDate = event.target.value;
+                      setFromDate(nextFromDate);
+                      if (toDate && nextFromDate > toDate) setToDate('');
+                      setError(null);
+                    }}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="search-field">
+                <label htmlFor="trip-to-date">To date</label>
+                <div className="search-control-wrap">
+                  <input
+                    className="search-control"
+                    id="trip-to-date"
+                    type="date"
+                    min={fromDate || minimumDate}
+                    value={toDate}
+                    onChange={(event) => {
+                      setToDate(event.target.value);
+                      setError(null);
+                    }}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="search-field">
+                <label htmlFor="trip-destination">Destination</label>
+                <div className="search-control-wrap">
+                  <input
+                    className="search-control"
+                    id="trip-destination"
+                    type="text"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={showDestinationSuggestions}
+                    aria-controls="destination-suggestions"
+                    aria-activedescendant={
+                      activeDestinationSuggestion >= 0
+                        ? `destination-option-${activeDestinationSuggestion}`
+                        : undefined
+                    }
+                    value={destination}
+                    onChange={(event) => {
+                      setDestination(event.target.value);
+                      setShowDestinationSuggestions(true);
+                      setActiveDestinationSuggestion(-1);
+                    }}
+                    onFocus={() => setShowDestinationSuggestions(true)}
+                    onBlur={() => window.setTimeout(() => setShowDestinationSuggestions(false), 120)}
+                    onKeyDown={handleDestinationKeyDown}
+                    placeholder="Destination"
+                    required
+                  />
+                  <Search className="search-control-icon" />
+                  {showDestinationSuggestions && (
+                    <div
+                      className="destination-suggestions"
+                      id="destination-suggestions"
+                      role="listbox"
+                      aria-label="Destination suggestions"
+                    >
+                      {destinationOptions.map((option, index) => (
+                        <button
+                          key={`${option.value}-${index}`}
+                          className={`destination-suggestion ${
+                            activeDestinationSuggestion === index ? 'active' : ''
+                          }`}
+                          id={`destination-option-${index}`}
+                          type="button"
+                          role="option"
+                          aria-selected={activeDestinationSuggestion === index}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => selectDestination(option.value)}
+                        >
+                          <MapPin className="w-4 h-4" />
+                          <span>{option.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="popular-destinations" aria-label="Popular destinations">
+                  {POPULAR_DESTINATIONS.map((city) => (
+                    <button key={city} type="button" onClick={() => setDestination(city)}>
+                      {city}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="search-field">
+                <label htmlFor="trip-style">Travel style</label>
+                <div className="search-control-wrap">
+                  <select
+                    className="search-control"
+                    id="trip-style"
+                    value={travelStyle}
+                    onChange={(event) => {
+                      setTravelStyle(event.target.value);
+                    }}
+                  >
+                    <option value="" disabled>Travel style</option>
+                    {INTEREST_TAGS.map((tag) => (
+                      <option key={tag.id} value={tag.id}>{tag.label}</option>
+                    ))}
+                  </select>
+                  <ChevronDown className="search-control-icon" />
+                </div>
+              </div>
+
+              <div className="search-field travel-options-field">
+                <label>Travel & stay options</label>
+                <div className="travel-option-list" aria-label="Travel and stay preferences">
+                  {travelOptionChoices.map((option) => {
+                    const selected = travelOptions.includes(option.id);
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        className={`travel-option ${selected ? 'selected' : ''}`}
+                        aria-pressed={selected}
+                        onClick={() => {
+                          setTravelOptions((current) =>
+                            selected
+                              ? current.filter((value) => value !== option.id)
+                              : [...current, option.id]
+                          );
+                        }}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="search-field">
+                <label><Users className="w-3.5 h-3.5 inline mr-1" />Travelers</label>
+                <div className="travel-option-list" aria-label="Travelers group">
+                  {TRAVELER_TYPES.map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      className={`travel-option ${travelers === type ? 'selected' : ''}`}
+                      aria-pressed={travelers === type}
+                      onClick={() => setTravelers(type)}
+                    >
+                      {type}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="search-field">
+                <label><Wallet className="w-3.5 h-3.5 inline mr-1" />Budget</label>
+                <div className="travel-option-list" aria-label="Budget tier">
+                  {BUDGET_TIERS.map((tier) => (
+                    <button
+                      key={tier}
+                      type="button"
+                      className={`travel-option ${budgetTier === tier ? 'selected' : ''}`}
+                      aria-pressed={budgetTier === tier}
+                      onClick={() => setBudgetTier(tier)}
+                    >
+                      {tier}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="search-submit-row">
+              <button type="submit" className="search-run" disabled={loading}>
+                <Sparkles className="w-5 h-5" />
+                <span>AI Plan</span>
+              </button>
+            </div>
+
+          </form>
+        )}
+
+        {/* VIEW 3: Interactive Generated Itinerary */}
+        {!loading && itinerary && (
+          <div className="itinerary-wrap">
+            {/* Top Action Bar */}
+            <div className="glass-panel action-bar-dark no-print">
+              <button
+                onClick={handleReset}
+                className="btn-ghost-dark"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Plan Another Trip
+              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleSaveTrip}
+                  disabled={Boolean(currentTripId && savedTrips.some((t) => t.id === currentTripId))}
+                  className={`btn-ghost-dark ${
+                    currentTripId && savedTrips.some((t) => t.id === currentTripId) ? 'saved' : ''
+                  }`}
+                >
+                  {currentTripId && savedTrips.some((t) => t.id === currentTripId) ? (
+                    <>
+                      <BookmarkCheck className="w-4 h-4" />
+                      Saved
+                    </>
+                  ) : (
+                    <>
+                      <Bookmark className="w-4 h-4" />
+                      Save Trip
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyItinerary}
+                  className="btn-ghost-dark"
+                >
+                  {copied ? <Check className="w-4 h-4 text-[#58c7b6]" /> : <Copy className="w-4 h-4" />}
+                  {copied ? 'Copied!' : 'Copy Summary'}
+                </button>
+                <button
+                  onClick={handlePrint}
+                  className="btn-primary-light"
+                >
+                  <Printer className="w-4 h-4" />
+                  Print / Save PDF
+                </button>
+              </div>
+            </div>
+
+            {/* Trip Summary Card */}
+            <div className="glass-panel print-break">
+              <div className="flex flex-wrap items-center gap-2 mb-3">
+                <span className="section-pill" style={{ marginBottom: 0 }}>
+                  {tripDays} Days · {formatTripDate(fromDate)} – {formatTripDate(toDate)}
+                </span>
+              </div>
+
+              <h2 className="text-2xl sm:text-4xl font-bold text-white mb-3">
+                {itinerary.tripTitle}
+              </h2>
+              <p className="text-[#c5cad8] leading-relaxed mb-6">{itinerary.summary}</p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-white/10">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0">
+                    <Sun className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold text-[#9fa4b5] uppercase">
+                      Best Time to Visit
+                    </div>
+                    <div className="text-sm font-semibold text-white">
+                      {itinerary.bestTimeToVisit}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-300 flex items-center justify-center shrink-0">
+                    <IndianRupee className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold text-[#9fa4b5] uppercase">
+                      Estimated Total Cost (INR)
+                    </div>
+                    <div className="text-sm font-semibold text-white">
+                      {itinerary.estimatedTotalCost}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Recommended Hotels Section */}
+            {itinerary.hotels?.length > 0 && <section className="print-break">
+              <h3 className="flex items-center gap-2 text-xl sm:text-2xl font-bold text-white mb-4">
+                <Hotel className="w-6 h-6 text-[#f0b37e]" />
+                Recommended Stays
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {itinerary.hotels?.map((hotel, idx) => (
+                  <div key={idx} className="hotel-card-dark">
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <h4 className="font-bold text-white text-base leading-snug">
+                          {hotel.name}
+                        </h4>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 text-xs font-bold shrink-0">
+                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                          {hotel.rating}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 text-xs text-[#9fa4b5] mb-3">
+                        <MapPin className="w-3.5 h-3.5" />
+                        {hotel.neighborhood}
+                      </div>
+                      <p className="text-sm text-[#c5cad8] leading-relaxed mb-4">
+                        {hotel.description}
+                      </p>
+                    </div>
+                    <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs text-[#9fa4b5] font-medium block">Est. Price / Night</span>
+                        <span className="text-sm font-bold text-[#58c7b6]">
+                          {hotel.pricePerNight}
+                        </span>
+                      </div>
+                      <a
+                        href={`https://www.booking.com/searchresults.html?ss=${encodeURIComponent(`${hotel.name} ${itinerary.destination || ''}`.trim())}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="booking-link-pill no-print"
+                      >
+                        Book Stay
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>}
+
+            {/* Day-by-Day Itinerary Section */}
+            <section>
+              <h3 className="flex items-center gap-2 text-xl sm:text-2xl font-bold text-white mb-4">
+                <Calendar className="w-6 h-6 text-[#d9829b]" />
+                Day-by-Day Itinerary
+              </h3>
+
+              {/* Day Tabs */}
+              <div className="flex gap-2 overflow-x-auto pb-3 mb-4 no-print">
+                {itinerary.days?.map((day) => (
+                  <button
+                    key={day.dayNumber}
+                    onClick={() => setActiveDay(day.dayNumber)}
+                    className={`day-tab-btn ${activeDay === day.dayNumber ? 'active' : ''}`}
+                  >
+                    Day {day.dayNumber}
+                  </button>
+                ))}
+              </div>
+
+              {/* Day Content Cards */}
+              <div className="space-y-6">
+                {itinerary.days?.map((day) => {
+                  const isVisible = activeDay === day.dayNumber;
+                  return (
+                    <div
+                      key={day.dayNumber}
+                      className={`glass-panel print-break ${isVisible ? 'block' : 'hidden print:block'}`}
+                    >
+                      <div className="pb-4 mb-5 border-b border-white/10">
+                        <span className="text-xs font-bold text-[#f0b37e] uppercase tracking-wider">
+                          Day {day.dayNumber}
+                        </span>
+                        <h4 className="text-xl sm:text-2xl font-bold text-white">
+                          {day.theme}
+                        </h4>
+                      </div>
+
+                      <div className="space-y-4">
+                        <ActivityCard
+                          period="Morning"
+                          icon={Sun}
+                          iconColor="text-amber-300 bg-amber-500/15"
+                          activity={day.morning}
+                          destination={itinerary.destination}
+                        />
+                        <ActivityCard
+                          period="Afternoon"
+                          icon={Sunset}
+                          iconColor="text-orange-300 bg-orange-500/15"
+                          activity={day.afternoon}
+                          destination={itinerary.destination}
+                        />
+                        <ActivityCard
+                          period="Evening"
+                          icon={Moon}
+                          iconColor="text-teal-300 bg-teal-500/15"
+                          activity={day.evening}
+                          destination={itinerary.destination}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Travel Tips Section */}
+            <section className="glass-panel print-break">
+              <h3 className="flex items-center gap-2 text-xl font-bold text-white mb-4">
+                <Lightbulb className="w-6 h-6 text-amber-400" />
+                Insider Travel Tips for {itinerary.destination}
+              </h3>
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {itinerary.travelTips?.map((tip, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-start gap-2.5 bg-white/5 rounded-xl p-3.5 text-sm text-[#d8dce8] border border-white/10"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-[#58c7b6] shrink-0 mt-0.5" />
+                    <span>{tip}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        )}
+
+        {/* One Place for Every Booking (2x2 Grid) */}
+        <section className="section-block no-print">
+          <div className="bookings-shell">
+            <div className="bookings-head">
+              <div>
+                <span className="section-pill">Powered by AI</span>
+                <h2>One Place for Every Booking</h2>
+              </div>
+              <p>
+                From stays and flights to neighborhood dining and experiences, everything stays
+                organized inside your Wayfare plan.
+              </p>
+            </div>
+            <div className="bookings-grid">
+              <article className="booking-card">
+                <Hotel className="w-6 h-6" />
+                <h3>Hotels</h3>
+                <p>Handpicked stays matched to your budget tier, neighborhood, and nightly INR estimate.</p>
+                <div className="booking-links">
+                  <a
+                    href={`https://www.booking.com/searchresults.html?ss=${encodeURIComponent(destination.trim() || 'India')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="booking-link-pill"
+                  >
+                    Booking.com <ExternalLink className="w-3 h-3" />
+                  </a>
+                  <a
+                    href="https://www.makemytrip.com/hotels/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="booking-link-pill"
+                  >
+                    MakeMyTrip <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              </article>
+              <article className="booking-card">
+                <Plane className="w-6 h-6" />
+                <h3>Flights &amp; Rail</h3>
+                <p>Practical flight, train, and bus guidance tailored to your chosen travel preferences.</p>
+                <div className="booking-links">
+                  <a
+                    href={`https://www.google.com/travel/flights?q=${encodeURIComponent(destination.trim() ? `Flights to ${destination.trim()}` : 'Flights in India')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="booking-link-pill"
+                  >
+                    Google Flights <ExternalLink className="w-3 h-3" />
+                  </a>
+                  <a
+                    href="https://www.irctc.co.in/nget/train-search"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="booking-link-pill"
+                  >
+                    IRCTC Rail <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              </article>
+              <article className="booking-card">
+                <UtensilsCrossed className="w-6 h-6" />
+                <h3>Restaurants</h3>
+                <p>Local cafés, street food gems, and evening dining spots woven into every day.</p>
+                <div className="booking-links">
+                  <a
+                    href="https://www.zomato.com/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="booking-link-pill"
+                  >
+                    Zomato <ExternalLink className="w-3 h-3" />
+                  </a>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destination.trim() ? `best restaurants in ${destination.trim()}` : 'best restaurants near me')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="booking-link-pill"
+                  >
+                    Maps Dining <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              </article>
+              <article className="booking-card">
+                <Compass className="w-6 h-6" />
+                <h3>Experiences</h3>
+                <p>Heritage walks, sunrise viewpoints, and hidden corners with direct Maps links.</p>
+                <div className="booking-links">
+                  <a
+                    href={`https://www.viator.com/searchResults/all?text=${encodeURIComponent(destination.trim() || 'India')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="booking-link-pill"
+                  >
+                    Viator <ExternalLink className="w-3 h-3" />
+                  </a>
+                  <a
+                    href={`https://www.getyourguide.com/s/?q=${encodeURIComponent(destination.trim() || 'India')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="booking-link-pill"
+                  >
+                    GetYourGuide <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        {/* Inspire Your Adventure */}
+        <section className="section-block no-print" id="inspire">
+          <div className="inspire-grid">
+            <div
+              className="inspire-feature"
+              style={{ backgroundImage: `url("${INSPIRE_PLACES[activeInspire].image}")` }}
+            >
+              <div>
+                <span className="section-pill" style={{ marginBottom: '.5rem' }}>Featured Destination</span>
+                <h3 className="text-2xl font-bold text-white">{INSPIRE_PLACES[activeInspire].title}</h3>
+                <p className="text-sm text-[#d4d8e4] mt-1">{INSPIRE_PLACES[activeInspire].vibe}</p>
+                <button
+                  type="button"
+                  className="btn-primary-light mt-4"
+                  onClick={() => {
+                    selectDestination(INSPIRE_PLACES[activeInspire].city);
+                    document.querySelector('#planner')?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                >
+                  Plan {INSPIRE_PLACES[activeInspire].city} →
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <span className="section-pill">Curated Landmarks</span>
+              <h2 className="text-3xl sm:text-4xl font-bold text-white mb-3">
+                Inspire Your Adventure
+              </h2>
+              <p className="text-[#9fa4b5] text-sm leading-relaxed max-w-md">
+                Start planning with iconic Indian heritage destinations. Click any landmark to
+                preview it or load it straight into the AI planner.
+              </p>
+
+              <div className="inspire-thumbs">
+                {INSPIRE_PLACES.slice(1).map((place, idx) => {
+                  const realIndex = idx + 1;
+                  return (
+                    <button
+                      key={place.city}
+                      type="button"
+                      className={`inspire-thumb ${activeInspire === realIndex ? 'active' : ''}`}
+                      style={{ backgroundImage: `url("${place.image}")` }}
+                      onClick={() => setActiveInspire(realIndex)}
+                    >
+                      <span>{place.title}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Plan on the Go Banner */}
+        <section className="section-block no-print">
+          <div className="go-banner">
+            <div>
+              <span className="section-pill">Workspace Sync</span>
+              <h2>Plan on the Go</h2>
+              <p>
+                Access your saved itineraries from your email workspace, copy summaries in one
+                click, or export a print-ready PDF before you travel.
+              </p>
+              <a href="#planner" className="btn-primary-light">
+                Open Trip Planner →
+              </a>
+            </div>
+            <div className="go-phones" aria-hidden="true">
+              <div className="go-phone">
+                <span className="text-[10px] uppercase tracking-wider text-[#f0b37e] font-bold">Account</span>
+                <h4 className="text-sm font-bold text-white mt-1 mb-2">Email Login</h4>
+                <p className="text-[11px] text-[#9fa4b5] leading-relaxed">
+                  Your saved trips stay synced to {user.email}.
+                </p>
+              </div>
+              <div className="go-phone">
+                <div className="ai-orb" style={{ width: 28, height: 28, marginBottom: 8 }} />
+                <h4 className="text-sm font-bold text-white mb-1">AI Ready</h4>
+                <p className="text-[11px] text-[#9fa4b5] leading-relaxed">
+                  Day-by-day plans with Maps &amp; INR costs.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Don't Forget To Tag Your Journey */}
+        <section className="section-block no-print">
+          <div className="section-center-head">
+            <span className="section-pill">Memories &amp; Heritage</span>
+            <h2>Don’t Forget To Tag Your Journey</h2>
+            <p>Click any landmark below to explore its history, architecture, and story.</p>
+          </div>
+          <div className="strip-3d">
+            {INSPIRE_PLACES.map((place, idx) => {
+              const isSelected = selectedHistory === idx;
+              return (
+                <button
+                  key={place.city}
+                  type="button"
+                  className={`strip-card ${isSelected ? 'active' : ''}`}
+                  style={{ backgroundImage: `url("${place.image}")` }}
+                  onClick={() => setSelectedHistory(isSelected ? null : idx)}
+                >
+                  <div>
+                    <span>{place.title}</span>
+                    <small className="strip-card-hint">
+                      {isSelected ? 'Hide history' : 'Read history →'}
+                    </small>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedHistory !== null && INSPIRE_PLACES[selectedHistory] && (
+            <div className="history-drawer" role="region" aria-label="Landmark history">
+              <div
+                className="history-drawer-media"
+                style={{ backgroundImage: `url("${INSPIRE_PLACES[selectedHistory].image}")` }}
+              />
+              <div className="history-drawer-body">
+                <div className="history-drawer-top">
+                  <div>
+                    <span className="section-pill" style={{ marginBottom: '.45rem' }}>
+                      {INSPIRE_PLACES[selectedHistory].era}
+                    </span>
+                    <h3>{INSPIRE_PLACES[selectedHistory].title}</h3>
+                    <p className="history-builder">{INSPIRE_PLACES[selectedHistory].builtBy}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="history-close-btn"
+                    onClick={() => setSelectedHistory(null)}
+                    aria-label="Close history"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <p className="history-text">{INSPIRE_PLACES[selectedHistory].history}</p>
+
+                <ul className="history-highlights">
+                  {INSPIRE_PLACES[selectedHistory].highlights.map((item) => (
+                    <li key={item}>
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-[#58c7b6]" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="history-actions">
+                  <button
+                    type="button"
+                    className="btn-primary-light"
+                    onClick={() => {
+                      selectDestination(INSPIRE_PLACES[selectedHistory].city);
+                      document.querySelector('#planner')?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                  >
+                    Plan trip to {INSPIRE_PLACES[selectedHistory].city} →
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Have Questions? FAQ */}
+        <section className="section-block no-print" id="faq">
+          <div className="section-center-head">
+            <span className="section-pill"><HelpCircle className="w-3.5 h-3.5" /> FAQ</span>
+            <h2>Have Questions?</h2>
+            <p>Quick answers about planning, saving trips, and INR estimates with Wayfare.</p>
+          </div>
+          <div className="faq-list">
+            {FAQ_ITEMS.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={item.q} className="faq-item">
+                  <button
+                    type="button"
+                    className="faq-trigger"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                  >
+                    <span>{item.q}</span>
+                    {isOpen ? <Minus className="w-4 h-4 shrink-0" /> : <Plus className="w-4 h-4 shrink-0" />}
+                  </button>
+                  {isOpen && <div className="faq-body">{item.a}</div>}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </main>
+
+      <footer className="touri-footer no-print">
+        <div className="footer-inner">
+          <div className="footer-grid">
+            <div className="footer-col">
+              <div className="brand-lockup" style={{ marginBottom: '.75rem' }}>
+                <span className="brand-symbol"><Plane className="w-4 h-4" /></span>
+                <span className="brand-name">Wayfare<span>AI TRIP PLANNER</span></span>
+              </div>
+              <span>AI-powered travel planning with INR budgets, saved workspaces, and 3D heritage inspiration.</span>
+              <span style={{ color: '#f0b37e', marginTop: '.5rem' }}>Made by Abhijeet Sharma</span>
+            </div>
+            <div className="footer-col">
+              <h4>Explore</h4>
+              <a href="#how-it-works">How It Works</a>
+              <a href="#planner">AI Trip Planner</a>
+              <a href="#inspire">Destinations</a>
+            </div>
+            <div className="footer-col">
+              <h4>Workspace</h4>
+              <a href="#faq">FAQ</a>
+              <a href="#saved-trips">Saved Trips</a>
+              <span>Signed in: {user.email}</span>
+            </div>
+            <div className="footer-col">
+              <h4>Landmarks</h4>
+              <span>Taj Mahal · Agra</span>
+              <span>Red Fort · Delhi</span>
+              <span>India Gate · New Delhi</span>
+            </div>
+          </div>
+          <div className="footer-watermark" aria-hidden="true">wayfare</div>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+// Reusable Activity Card Component
+function ActivityCard({ period, icon: Icon, iconColor, activity, destination }) {
+  if (!activity) return null;
+  const mapsQuery = encodeURIComponent(`${activity.place} ${destination || ''}`.trim());
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
+  return (
+    <div className="activity-card-dark flex-col sm:flex-row">
+      <div className="flex sm:flex-col items-center sm:items-start gap-3 sm:w-28 shrink-0">
+        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${iconColor}`}>
+          <Icon className="w-5 h-5" />
+        </div>
+        <span className="text-xs font-bold uppercase tracking-wider text-[#9fa4b5]">
+          {period}
+        </span>
+      </div>
+
+      <div className="flex-1">
+        <div className="flex flex-wrap items-start justify-between gap-2 mb-1.5">
+          <h5 className="text-base sm:text-lg font-bold text-white">{activity.place}</h5>
+          <a
+            href={mapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#58c7b6] hover:text-white no-print"
+          >
+            Maps
+            <ExternalLink className="w-3 h-3" />
+          </a>
+        </div>
+        <p className="text-sm text-[#c5cad8] leading-relaxed mb-3">{activity.description}</p>
+        <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[#d8dce8]">
+            <Clock className="w-3.5 h-3.5 text-[#f0b37e]" />
+            {activity.duration}
+          </span>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[#9ff0e3]">
+            <IndianRupee className="w-3.5 h-3.5 text-[#58c7b6]" />
+            {activity.estimatedCost}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
