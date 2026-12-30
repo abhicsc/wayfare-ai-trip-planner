@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Plane,
   Mail,
@@ -9,7 +9,11 @@ import {
   ArrowRight,
   AlertCircle,
   Sparkles,
-  CheckCircle2
+  CheckCircle2,
+  ShieldCheck,
+  RefreshCw,
+  ArrowLeft,
+  Loader2
 } from 'lucide-react';
 import HeritageBackdrop from './HeritageBackdrop.jsx';
 
@@ -29,8 +33,13 @@ function saveStoredUsers(users) {
   localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
 }
 
+function generateOtp() {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
 export default function LoginPage({ onLogin }) {
   const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
+  const [signupStep, setSignupStep] = useState('details'); // 'details' | 'otp'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -39,13 +48,68 @@ export default function LoginPage({ onLogin }) {
   const [error, setError] = useState(null);
   const [notFoundEmail, setNotFoundEmail] = useState(null);
 
+  // OTP state
+  const [otpInput, setOtpInput] = useState('');
+  const [generatedOtp, setGeneratedOtp] = useState('');
+  const [otpExpiresAt, setOtpExpiresAt] = useState(0);
+  const [otpPreviewCode, setOtpPreviewCode] = useState(null);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return undefined;
+    const timer = setTimeout(() => setResendCooldown((prev) => prev - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
+
   const switchMode = (nextMode) => {
     setMode(nextMode);
+    setSignupStep('details');
+    setOtpInput('');
+    setOtpPreviewCode(null);
     setError(null);
     setNotFoundEmail(null);
   };
 
-  const handleSubmit = (e) => {
+  const dispatchOtpEmail = async (targetEmail, displayName, code) => {
+    setSendingOtp(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'otp',
+          to: targetEmail,
+          subject: `Your Wayfare verification code: ${code}`,
+          text: `Hi ${displayName},\n\nYour Wayfare email verification OTP is: ${code}\nThis code expires in 5 minutes.\n\nSafe travels,\nWayfare AI Trip Planner`,
+          html: `<div style="font-family:sans-serif;max-width:480px;padding:20px;border:1px solid #e5e7eb;border-radius:12px;">
+            <h2 style="margin:0 0 8px;color:#111827;">Verify your Wayfare email</h2>
+            <p style="color:#4b5563;">Hi ${displayName}, enter this 6-digit code to finish creating your account:</p>
+            <div style="font-size:28px;font-weight:700;letter-spacing:6px;padding:14px 18px;background:#f3f4f6;border-radius:10px;text-align:center;color:#111827;margin:16px 0;">${code}</div>
+            <p style="color:#6b7280;font-size:12px;">This code expires in 5 minutes.</p>
+          </div>`
+        })
+      });
+
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data.deliveredVia === 'resend') {
+          setOtpPreviewCode(null);
+        } else {
+          setOtpPreviewCode(code);
+        }
+      } else {
+        setOtpPreviewCode(code);
+      }
+    } catch {
+      setOtpPreviewCode(code);
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
     setNotFoundEmail(null);
@@ -63,16 +127,43 @@ export default function LoginPage({ onLogin }) {
     const users = getStoredUsers();
 
     if (mode === 'signup') {
-      const existing = users.find((u) => u.email === trimmedEmail);
-      if (existing) {
-        setError('An account with this email already exists. Please sign in.');
+      if (signupStep === 'details') {
+        const existing = users.find((u) => u.email === trimmedEmail);
+        if (existing) {
+          setError('An account with this email already exists. Please sign in.');
+          return;
+        }
+        const code = generateOtp();
+        const displayName = name.trim() || trimmedEmail.split('@')[0];
+        setGeneratedOtp(code);
+        setOtpExpiresAt(Date.now() + 5 * 60 * 1000);
+        setOtpInput('');
+        setResendCooldown(30);
+        await dispatchOtpEmail(trimmedEmail, displayName, code);
+        setSignupStep('otp');
         return;
       }
+
+      // Step 2: Verify OTP
+      if (!otpInput.trim()) {
+        setError('Please enter the 6-digit OTP sent to your email.');
+        return;
+      }
+      if (Date.now() > otpExpiresAt) {
+        setError('This OTP has expired. Please resend a new OTP.');
+        return;
+      }
+      if (otpInput.trim() !== generatedOtp) {
+        setError('Invalid OTP code. Please check and try again.');
+        return;
+      }
+
       const displayName = name.trim() || trimmedEmail.split('@')[0];
       const newUser = {
         name: displayName,
         email: trimmedEmail,
-        password
+        password,
+        verified: true
       };
       saveStoredUsers([...users, newUser]);
       onLogin({ name: newUser.name, email: newUser.email }, rememberMe);
@@ -94,22 +185,25 @@ export default function LoginPage({ onLogin }) {
     onLogin({ name: matchedUser.name, email: matchedUser.email }, rememberMe);
   };
 
-  const handleQuickCreateFromEmail = () => {
+  const handleResendOtp = async () => {
+    if (resendCooldown > 0 || sendingOtp) return;
+    const trimmedEmail = email.trim().toLowerCase();
+    const displayName = name.trim() || trimmedEmail.split('@')[0];
+    const code = generateOtp();
+    setGeneratedOtp(code);
+    setOtpExpiresAt(Date.now() + 5 * 60 * 1000);
+    setResendCooldown(30);
+    await dispatchOtpEmail(trimmedEmail, displayName, code);
+  };
+
+  const handleSwitchToCreateFromEmail = () => {
     if (!notFoundEmail) return;
-    const users = getStoredUsers();
-    const displayName = notFoundEmail.split('@')[0];
-    const newUser = {
-      name: displayName,
-      email: notFoundEmail,
-      password
-    };
-    saveStoredUsers([...users, newUser]);
-    onLogin({ name: newUser.name, email: newUser.email }, rememberMe);
+    setEmail(notFoundEmail);
+    switchMode('signup');
   };
 
   const handleDemoLogin = () => {
-    const demoUser = { name: 'Traveler', email: 'demo@wayfare.app' };
-    onLogin(demoUser, true);
+    onLogin({ name: 'Traveler', email: 'demo@wayfare.app' }, true);
   };
 
   return (
@@ -118,7 +212,7 @@ export default function LoginPage({ onLogin }) {
       <nav className="site-nav" aria-label="Login navigation">
         <div className="hero-nav">
           <div className="brand-lockup">
-            <span className="brand-symbol"><Plane className="w-5 h-5" /></span>
+            <span className="brand-symbol"><Plane className="w-4 h-4" /></span>
             <span className="brand-name">Wayfare<span>AI TRIP PLANNER</span></span>
           </div>
           <button
@@ -127,7 +221,7 @@ export default function LoginPage({ onLogin }) {
             className="login-demo-pill"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            Try demo account
+            <span>Try demo</span>
           </button>
         </div>
       </nav>
@@ -135,10 +229,10 @@ export default function LoginPage({ onLogin }) {
       <main className="login-main">
         <div className="login-grid">
           <section className="login-intro">
-            <div className="hero-kicker">
-              <span className="hero-kicker-dot" />
-              <span>Personal trip workspace</span>
-            </div>
+            <span className="section-pill">
+              <Sparkles className="w-3.5 h-3.5" />
+              Personal Trip Workspace
+            </span>
             <h1 className="login-title">
               {mode === 'signin' ? (
                 <>
@@ -148,27 +242,27 @@ export default function LoginPage({ onLogin }) {
               ) : (
                 <>
                   Plan with purpose.
-                  <span>Start with your email.</span>
+                  <span>Verify with email OTP.</span>
                 </>
               )}
             </h1>
             <p className="login-subtitle">
-              Sign in with your email to craft day-by-day itineraries, explore curated stays, and
-              keep your travel ideas in one calm place.
+              Sign in with your email to craft day-by-day itineraries, save trips to your account,
+              and export PDFs or email your travel plan.
             </p>
 
             <ul className="login-perks">
               <li>
                 <CheckCircle2 className="w-4 h-4" />
-                <span>AI-crafted itineraries tailored to your pace and style</span>
+                <span>Multi-page AI trip planning with INR estimates</span>
               </li>
               <li>
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Handpicked stays &amp; activities with Indian Rupee estimates</span>
+                <span>Email OTP verification when creating a new account</span>
               </li>
               <li>
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Print-ready travel plans whenever you are ready to go</span>
+                <span>Download PDF or email your itinerary in one click</span>
               </li>
             </ul>
           </section>
@@ -196,76 +290,139 @@ export default function LoginPage({ onLogin }) {
             </div>
 
             <form onSubmit={handleSubmit} className="login-form" noValidate>
-              {mode === 'signup' && (
-                <div className="login-field">
-                  <label htmlFor="login-name">Full name</label>
-                  <div className="login-input-wrap">
-                    <User className="w-4 h-4 login-input-icon" />
-                    <input
-                      id="login-name"
-                      type="text"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Abhijeet Sharma"
-                      autoComplete="name"
-                    />
+              {mode === 'signup' && signupStep === 'otp' ? (
+                <>
+                  <div className="otp-header-box">
+                    <ShieldCheck className="w-5 h-5 text-[#58c7b6] shrink-0" />
+                    <div>
+                      <strong>Verify your email</strong>
+                      <p>Enter the 6-digit OTP sent to <span>{email.trim().toLowerCase()}</span></p>
+                    </div>
                   </div>
-                </div>
+
+                  {otpPreviewCode && (
+                    <div className="otp-preview-box" role="status">
+                      <span>Email OTP Preview:</span>
+                      <strong>{otpPreviewCode}</strong>
+                    </div>
+                  )}
+
+                  <div className="login-field">
+                    <label htmlFor="login-otp">6-Digit Email OTP</label>
+                    <div className="login-input-wrap">
+                      <ShieldCheck className="w-4 h-4 login-input-icon" />
+                      <input
+                        id="login-otp"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={otpInput}
+                        onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="Enter 6-digit OTP"
+                        autoComplete="one-time-code"
+                        className="otp-code-input"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="otp-actions-row">
+                    <button
+                      type="button"
+                      className="otp-link-btn"
+                      onClick={() => {
+                        setSignupStep('details');
+                        setError(null);
+                      }}
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      Change email
+                    </button>
+                    <button
+                      type="button"
+                      className="otp-link-btn"
+                      disabled={resendCooldown > 0 || sendingOtp}
+                      onClick={handleResendOtp}
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${sendingOtp ? 'animate-spin' : ''}`} />
+                      {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend OTP'}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {mode === 'signup' && (
+                    <div className="login-field">
+                      <label htmlFor="login-name">Full name</label>
+                      <div className="login-input-wrap">
+                        <User className="w-4 h-4 login-input-icon" />
+                        <input
+                          id="login-name"
+                          type="text"
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          placeholder="e.g. Abhijeet Sharma"
+                          autoComplete="name"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="login-field">
+                    <label htmlFor="login-email">Email address</label>
+                    <div className="login-input-wrap">
+                      <Mail className="w-4 h-4 login-input-icon" />
+                      <input
+                        id="login-email"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        autoComplete="email"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="login-field">
+                    <label htmlFor="login-password">Password</label>
+                    <div className="login-input-wrap">
+                      <Lock className="w-4 h-4 login-input-icon" />
+                      <input
+                        id="login-password"
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Minimum 6 characters"
+                        autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                        required
+                      />
+                      <button
+                        type="button"
+                        className="login-eye-btn"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="login-options">
+                    <label className="login-remember">
+                      <input
+                        type="checkbox"
+                        checked={rememberMe}
+                        onChange={(e) => setRememberMe(e.target.checked)}
+                      />
+                      <span>Keep me signed in</span>
+                    </label>
+                    <span className="login-hint-text">
+                      {mode === 'signin' ? 'Email & password' : 'OTP verified'}
+                    </span>
+                  </div>
+                </>
               )}
-
-              <div className="login-field">
-                <label htmlFor="login-email">Email address</label>
-                <div className="login-input-wrap">
-                  <Mail className="w-4 h-4 login-input-icon" />
-                  <input
-                    id="login-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    autoComplete="email"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="login-field">
-                <label htmlFor="login-password">Password</label>
-                <div className="login-input-wrap">
-                  <Lock className="w-4 h-4 login-input-icon" />
-                  <input
-                    id="login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimum 6 characters"
-                    autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                    required
-                  />
-                  <button
-                    type="button"
-                    className="login-eye-btn"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <div className="login-options">
-                <label className="login-remember">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                  />
-                  <span>Keep me signed in</span>
-                </label>
-                <span className="login-hint-text">
-                  {mode === 'signin' ? 'Email & password' : 'Saved locally'}
-                </span>
-              </div>
 
               {error && (
                 <div className="login-error" role="alert">
@@ -275,19 +432,34 @@ export default function LoginPage({ onLogin }) {
                     {notFoundEmail && (
                       <button
                         type="button"
-                        onClick={handleQuickCreateFromEmail}
+                        onClick={handleSwitchToCreateFromEmail}
                         className="login-inline-create"
                       >
-                        Create account with {notFoundEmail}
+                        Create account with {notFoundEmail} →
                       </button>
                     )}
                   </div>
                 </div>
               )}
 
-              <button type="submit" className="login-submit">
-                <span>{mode === 'signin' ? 'Sign in with Email' : 'Create account'}</span>
-                <ArrowRight className="w-4 h-4" />
+              <button type="submit" className="login-submit" disabled={sendingOtp}>
+                {sendingOtp ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Sending OTP...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      {mode === 'signin'
+                        ? 'Sign in with Email'
+                        : signupStep === 'details'
+                        ? 'Send Verification OTP'
+                        : 'Verify & Create Account'}
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
               </button>
 
               <div className="login-divider">
@@ -306,10 +478,10 @@ export default function LoginPage({ onLogin }) {
         </div>
       </main>
 
-      <footer className="site-footer">
-        <span className="footer-brand">Wayfare<span>.</span></span>
-        <span className="footer-credit">Made by Abhijeet Sharma</span>
-        <span>Made for thoughtful trips, and the good stories along the way.</span>
+      <footer className="touri-footer">
+        <div className="footer-inner" style={{ textAlign: 'center', color: '#9fa4b5', fontSize: '.78rem' }}>
+          <span>Wayfare AI Trip Planner · Made by Abhijeet Sharma</span>
+        </div>
       </footer>
     </div>
   );

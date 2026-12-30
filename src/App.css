@@ -1,3 +1,5 @@
+@import "tailwindcss";
+
 :root {
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #f4f5f8;
@@ -1642,4 +1644,282 @@ a { color: inherit; text-decoration: none; }
 }
 .booking-card-body p {
   margin: 0;
+}
+
+
+/* --- Multi-Page Navigation, Mobile Menu, OTP & Email Modal --- */
+.nav-tab-link {
+  border: 0;
+  background: transparent;
+  color: #b7bccb;
+  font-size: .82rem;
+  font-weight: 550;
+  cursor: pointer;
+  padding: .35rem .55rem;
+  border-radius: 999px;
+  transition: color .2s ease, background .2s ease;
+}
+.nav-tab-link:hover,
+.nav-tab-link.active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.mobile-menu-btn {
+  display: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  cursor: pointer;
+}
+.mobile-nav-drawer {
+  display: none;
+  flex-direction: column;
+  gap: .4rem;
+  padding: .85rem 18px 1.15rem;
+  border-top: 1px solid var(--border);
+  background: rgba(10, 10, 16, 0.94);
+  backdrop-filter: blur(18px);
+}
+.mobile-nav-drawer > button {
+  width: 100%;
+  text-align: left;
+  padding: .72rem .9rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #f0f2f8;
+  font-size: .9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mobile-nav-user {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-top: .35rem;
+  padding-top: .65rem;
+  border-top: 1px solid var(--border);
+  font-size: .8rem;
+  color: var(--muted);
+}
+.mobile-nav-user button {
+  padding: .42rem .85rem;
+  border: 1px solid rgba(255, 130, 130, 0.35);
+  border-radius: 999px;
+  background: rgba(255, 100, 100, 0.1);
+  color: #ffb2b2;
+  font-size: .78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.subpage-shell {
+  padding-top: calc(70px + 2rem);
+  padding-bottom: 3.5rem;
+  min-height: calc(100vh - 180px);
+}
+.subpage-container {
+  display: grid;
+  gap: 1.5rem;
+}
+.subpage-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.subpage-loader {
+  max-width: 780px;
+  margin: 1rem auto 0;
+}
+
+/* OTP Verification UI */
+.otp-header-box {
+  display: flex;
+  align-items: flex-start;
+  gap: .7rem;
+  padding: .85rem 1rem;
+  border: 1px solid rgba(88, 199, 182, 0.32);
+  border-radius: 13px;
+  background: rgba(88, 199, 182, 0.08);
+}
+.otp-header-box strong {
+  display: block;
+  color: #fff;
+  font-size: .88rem;
+}
+.otp-header-box p {
+  margin: 2px 0 0;
+  color: #c5cad8;
+  font-size: .78rem;
+  line-height: 1.45;
+}
+.otp-header-box p span {
+  color: var(--accent-amber);
+  font-weight: 600;
+}
+.otp-preview-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .7rem .95rem;
+  border: 1px dashed rgba(240, 179, 126, 0.55);
+  border-radius: 11px;
+  background: rgba(240, 179, 126, 0.1);
+  color: #f9dec4;
+  font-size: .8rem;
+}
+.otp-preview-box strong {
+  font-size: 1.05rem;
+  letter-spacing: .16em;
+  color: #fff;
+}
+.otp-code-input {
+  letter-spacing: .22em;
+  font-weight: 700;
+}
+.otp-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+.otp-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #c7cbd8;
+  font-size: .78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.otp-link-btn:hover:not(:disabled) { color: #fff; }
+.otp-link-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Email Itinerary Modal */
+.api-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(5, 6, 10, 0.72);
+  backdrop-filter: blur(8px);
+}
+.api-modal-card {
+  width: min(460px, 100%);
+  padding: 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 20px;
+  background: rgba(16, 17, 25, 0.94);
+  box-shadow: 0 28px 75px rgba(0, 0, 0, 0.7);
+}
+
+/* Mobile-First Polish */
+@media (max-width: 900px) {
+  .nav-tab-link,
+  .nav-user-group,
+  .hero-nav-links .nav-action {
+    display: none;
+  }
+  .mobile-menu-btn {
+    display: grid;
+  }
+  .mobile-nav-drawer {
+    display: flex;
+  }
+}
+
+@media (max-width: 640px) {
+  .search-control,
+  .login-input-wrap input,
+  .tablet-search-form input {
+    font-size: 16px;
+  }
+  .tablet-frame {
+    padding: 12px;
+    border-radius: 20px;
+    transform: none;
+  }
+  .tablet-cards-grid {
+    grid-template-columns: 1fr;
+  }
+  .tablet-photo-card {
+    min-height: 110px;
+  }
+  .go-phones {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .go-phone {
+    width: 100%;
+    transform: none !important;
+  }
+  .strip-card:nth-child(odd),
+  .strip-card:nth-child(even) {
+    transform: none;
+  }
+  .action-bar-dark {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .action-bar-dark > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .5rem;
+  }
+  .heritage-caption {
+    left: 12px;
+    right: 12px;
+    justify-content: space-between;
+  }
+}
+
+/* Clean Print / Download PDF Styling */
+@media print {
+  .no-print,
+  .heritage-backdrop,
+  .heritage-caption,
+  .site-nav,
+  .touri-footer {
+    display: none !important;
+  }
+  body,
+  .app-scene,
+  .page-shell {
+    background: #fff !important;
+    color: #111827 !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .glass-panel,
+  .hotel-card-dark,
+  .activity-card-dark {
+    background: #fff !important;
+    color: #111827 !important;
+    border: 1px solid #d1d5db !important;
+    box-shadow: none !important;
+  }
+  .glass-panel h2,
+  .glass-panel h3,
+  .glass-panel h4,
+  .hotel-card-dark h4,
+  .activity-card-dark h5,
+  .glass-panel p,
+  .activity-card-dark p {
+    color: #111827 !important;
+  }
 }

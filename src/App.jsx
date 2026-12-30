@@ -40,7 +40,11 @@ import {
   HelpCircle,
   Send,
   Loader2,
-  X
+  X,
+  Menu,
+  Mail,
+  Download,
+  ArrowLeft
 } from 'lucide-react';
 import LoginPage from './LoginPage.jsx';
 import HeritageBackdrop from './HeritageBackdrop.jsx';
@@ -228,6 +232,26 @@ export default function App() {
   const [quickAnswer, setQuickAnswer] = useState(null);
   const [quickError, setQuickError] = useState(null);
 
+  // Multi-page & Mobile & Email Itinerary State
+  const [page, setPage] = useState('home'); // 'home' | 'plan' | 'loading' | 'itinerary'
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [emailRecipient, setEmailRecipient] = useState(() => getInitialUser()?.email || '');
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailStatus, setEmailStatus] = useState(null);
+
+  const navigatePage = (nextPage) => {
+    setPage(nextPage);
+    setMobileMenuOpen(false);
+    setError(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openPlannerWithDestination = (city) => {
+    if (city) selectDestination(city);
+    navigatePage('plan');
+  };
+
   const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.0-flash'];
 
   const callGemini = async (payload) => {
@@ -337,6 +361,7 @@ Reply in 3-4 concise bullet points or 2 short sentences with practical travel ad
     ? Math.round((Date.parse(toDate) - Date.parse(fromDate)) / 86400000) + 1
     : 0;
   const formatTripDate = (date) => {
+    if (!date || !date.includes('-')) return '';
     const [year, month, day] = date.split('-').map(Number);
     return new Date(year, month - 1, day).toLocaleDateString('en-IN', {
       day: 'numeric',
@@ -389,6 +414,8 @@ Reply in 3-4 concise bullet points or 2 short sentences with practical travel ad
     setLoading(true);
     setItinerary(null);
     setActiveDay(1);
+    setPage('loading');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 
     const selectedTravelOptions = travelOptions.length > 0
       ? travelOptions.join(', ')
@@ -509,7 +536,10 @@ Include:
       const parsedData = JSON.parse(rawText);
       setItinerary(parsedData);
       setCurrentTripId(null);
+      setPage('itinerary');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
+      setPage('plan');
       if (err.status === 400) {
         setError(`Gemini rejected the request. Check the selected model and request format. ${err.message}`);
       } else if (err.status === 401 || err.status === 403) {
@@ -535,12 +565,89 @@ Include:
     setItinerary(null);
     setCurrentTripId(null);
     setError(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigatePage('plan');
   };
 
-  // Print / Save PDF handler
+  // Download PDF (Print-formatted PDF)
   const handlePrint = () => {
     window.print();
+  };
+
+  const buildItineraryPlainText = () => {
+    if (!itinerary) return '';
+    return [
+      `${itinerary.tripTitle} (${itinerary.destination})`,
+      `${tripDays} Days | ${formatTripDate(fromDate)} - ${formatTripDate(toDate)} | Est. ${itinerary.estimatedTotalCost}`,
+      '',
+      itinerary.summary,
+      '',
+      ...(itinerary.days || []).flatMap((d) => [
+        `Day ${d.dayNumber}: ${d.theme}`,
+        `  Morning: ${d.morning?.place} (${d.morning?.duration}, ${d.morning?.estimatedCost})`,
+        `  Afternoon: ${d.afternoon?.place} (${d.afternoon?.duration}, ${d.afternoon?.estimatedCost})`,
+        `  Evening: ${d.evening?.place} (${d.evening?.duration}, ${d.evening?.estimatedCost})`,
+        ''
+      ]),
+      ...(itinerary.travelTips?.length ? ['Travel Tips:', ...itinerary.travelTips.map((t) => `- ${t}`)] : [])
+    ].join('\n');
+  };
+
+  const handleSendItineraryEmail = async (e) => {
+    e.preventDefault();
+    const to = emailRecipient.trim();
+    if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+      setEmailStatus({ type: 'error', message: 'Please enter a valid email address.' });
+      return;
+    }
+
+    setSendingEmail(true);
+    setEmailStatus(null);
+    const text = buildItineraryPlainText();
+    const htmlDays = (itinerary?.days || [])
+      .map(
+        (d) => `<div style="margin-bottom:14px;padding:12px;border:1px solid #e5e7eb;border-radius:10px;">
+          <h3 style="margin:0 0 6px;color:#111827;">Day ${d.dayNumber}: ${d.theme}</h3>
+          <p style="margin:4px 0;"><strong>Morning:</strong> ${d.morning?.place} (${d.morning?.duration}, ${d.morning?.estimatedCost})</p>
+          <p style="margin:4px 0;"><strong>Afternoon:</strong> ${d.afternoon?.place} (${d.afternoon?.duration}, ${d.afternoon?.estimatedCost})</p>
+          <p style="margin:4px 0;"><strong>Evening:</strong> ${d.evening?.place} (${d.evening?.duration}, ${d.evening?.estimatedCost})</p>
+        </div>`
+      )
+      .join('');
+
+    try {
+      const res = await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'itinerary',
+          to,
+          subject: `Your Wayfare Trip Plan: ${itinerary.tripTitle}`,
+          text,
+          html: `<div style="font-family:sans-serif;max-width:600px;padding:20px;color:#1f2937;">
+            <h1 style="margin:0 0 8px;">${itinerary.tripTitle}</h1>
+            <p style="color:#4b5563;">${tripDays} Days · ${itinerary.estimatedTotalCost}</p>
+            <p>${itinerary.summary}</p>
+            ${htmlDays}
+          </div>`
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.deliveredVia === 'resend') {
+        setEmailStatus({ type: 'success', message: `Itinerary sent to ${to}!` });
+      } else {
+        setEmailStatus({
+          type: 'preview',
+          message: `Ready to send to ${to} — click "Open Mail App" below or configure RESEND_API_KEY on Netlify for direct delivery.`
+        });
+      }
+    } catch {
+      setEmailStatus({
+        type: 'preview',
+        message: 'Click "Open Mail App" below to send this itinerary from your email client.'
+      });
+    } finally {
+      setSendingEmail(false);
+    }
   };
 
   const persistSavedTrips = (nextTrips) => {
@@ -580,7 +687,7 @@ Include:
     setCurrentTripId(entry.id);
     setActiveDay(1);
     setError(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigatePage('itinerary');
   };
 
   const handleDeleteSavedTrip = (id) => {
@@ -590,22 +697,8 @@ Include:
 
   const handleCopyItinerary = async () => {
     if (!itinerary) return;
-    const lines = [
-      `${itinerary.tripTitle} (${itinerary.destination})`,
-      `${tripDays} Days | ${formatTripDate(fromDate)} - ${formatTripDate(toDate)} | Est. ${itinerary.estimatedTotalCost}`,
-      '',
-      itinerary.summary,
-      '',
-      ...(itinerary.days || []).flatMap((d) => [
-        `Day ${d.dayNumber}: ${d.theme}`,
-        `  Morning: ${d.morning?.place} (${d.morning?.duration}, ${d.morning?.estimatedCost})`,
-        `  Afternoon: ${d.afternoon?.place} (${d.afternoon?.duration}, ${d.afternoon?.estimatedCost})`,
-        `  Evening: ${d.evening?.place} (${d.evening?.duration}, ${d.evening?.estimatedCost})`,
-        ''
-      ])
-    ];
     try {
-      await navigator.clipboard.writeText(lines.join('\n'));
+      await navigator.clipboard.writeText(buildItineraryPlainText());
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
@@ -663,17 +756,32 @@ Include:
 
       <nav className="site-nav no-print" aria-label="Main navigation">
         <div className="hero-nav">
-          <a className="brand-lockup" href="#top" aria-label="Wayfare home">
+          <button
+            type="button"
+            className="brand-lockup"
+            style={{ background: 'transparent', border: 0, cursor: 'pointer', padding: 0, textAlign: 'left' }}
+            onClick={() => navigatePage('home')}
+            aria-label="Wayfare home"
+          >
             <span className="brand-symbol"><Plane className="w-4 h-4" /></span>
             <span className="brand-name">Wayfare<span>AI TRIP PLANNER</span></span>
-          </a>
+          </button>
           <div className="hero-nav-links">
-            <a href="#how-it-works">How It Works</a>
-            <a href="#planner">Planner</a>
-            <a href="#inspire">Destinations</a>
-            <a href="#faq">FAQ</a>
+            <button type="button" className={`nav-tab-link ${page === 'home' ? 'active' : ''}`} onClick={() => navigatePage('home')}>
+              Home
+            </button>
+            <button type="button" className={`nav-tab-link ${page === 'plan' ? 'active' : ''}`} onClick={() => navigatePage('plan')}>
+              Plan Trip
+            </button>
+            {itinerary && (
+              <button type="button" className={`nav-tab-link ${page === 'itinerary' ? 'active' : ''}`} onClick={() => navigatePage('itinerary')}>
+                Itinerary
+              </button>
+            )}
             {savedTrips.length > 0 && (
-              <a href="#saved-trips">Saved ({savedTrips.length})</a>
+              <button type="button" className="nav-tab-link" onClick={() => navigatePage('plan')}>
+                Saved ({savedTrips.length})
+              </button>
             )}
             <div className="nav-user-group">
               <span className="nav-user-pill" title={user.email}>
@@ -690,12 +798,41 @@ Include:
                 <span>Log out</span>
               </button>
             </div>
-            <a className="nav-action" href="#planner">Start Planning</a>
+            <button type="button" className="nav-action" onClick={() => navigatePage('plan')}>
+              Start Planning
+            </button>
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
           </div>
         </div>
+
+        {mobileMenuOpen && (
+          <div className="mobile-nav-drawer">
+            <button type="button" onClick={() => navigatePage('home')}>Home</button>
+            <button type="button" onClick={() => navigatePage('plan')}>Plan a Trip</button>
+            {itinerary && (
+              <button type="button" onClick={() => navigatePage('itinerary')}>Current Itinerary</button>
+            )}
+            {savedTrips.length > 0 && (
+              <button type="button" onClick={() => navigatePage('plan')}>Saved Trips ({savedTrips.length})</button>
+            )}
+            <div className="mobile-nav-user">
+              <span>{user.email}</span>
+              <button type="button" onClick={handleLogout}>Log out</button>
+            </div>
+          </div>
+        )}
       </nav>
 
-      {/* Hero Section + 3D Tablet Showcase */}
+      {/* PAGE 1: HOME / LANDING */}
+      {page === 'home' && (
       <header id="top" className="touri-hero no-print">
         <div className="touri-hero-inner">
           <span className="section-pill">
@@ -709,9 +846,9 @@ Include:
             Tell us where you’re headed and your pace. Gemini shapes a personal, day-by-day plan
             with curated stays, local discoveries, and costs in Indian rupees.
           </p>
-          <a className="hero-cta-btn" href="#planner">
-            Start Planning <span aria-hidden="true">↘</span>
-          </a>
+          <button type="button" className="hero-cta-btn" onClick={() => navigatePage('plan')}>
+            Start Planning <span aria-hidden="true">→</span>
+          </button>
 
           <div className="tablet-stage">
             <div className="tablet-frame">
@@ -754,12 +891,9 @@ Include:
                         <button
                           type="button"
                           className="tablet-plan-link"
-                          onClick={() => {
-                            selectDestination(quickAnswer.question);
-                            document.querySelector('#planner')?.scrollIntoView({ behavior: 'smooth' });
-                          }}
+                          onClick={() => openPlannerWithDestination(quickAnswer.question)}
                         >
-                          Build full itinerary ↓
+                          Build full itinerary →
                         </button>
                       </div>
                     )}
@@ -795,10 +929,7 @@ Include:
                       type="button"
                       className="tablet-photo-card"
                       style={{ backgroundImage: `url("${place.image}")` }}
-                      onClick={() => {
-                        selectDestination(place.city);
-                        document.querySelector('#planner')?.scrollIntoView({ behavior: 'smooth' });
-                      }}
+                      onClick={() => openPlannerWithDestination(place.city)}
                     >
                       <div>
                         <strong>{place.title}</strong>
@@ -812,8 +943,9 @@ Include:
           </div>
         </div>
       </header>
+      )}
 
-      <main className="page-shell">
+      <main className={`page-shell ${page !== 'home' ? 'subpage-shell' : ''}`}>
         {/* Error Alert Banner */}
         {error && (
           <div className="mb-6 p-4 rounded-2xl bg-red-950/70 border border-red-400/30 flex items-start gap-3 text-red-200 no-print">
@@ -822,7 +954,8 @@ Include:
           </div>
         )}
 
-        {/* How It Works (3 Alternating Rows) */}
+        {/* How It Works (Home Page) */}
+        {page === 'home' && (
         <section className="section-block no-print" id="how-it-works">
           <div className="section-center-head">
             <span className="section-pill">Simple Process</span>
@@ -879,39 +1012,40 @@ Include:
             </div>
           </div>
         </section>
+        )}
 
-        {/* VIEW 1: Loading Skeleton */}
-        {loading && (
-          <div className="loading-3d bg-white rounded-3xl shadow-xl border border-slate-100 p-6 sm:p-10 animate-pulse">
-            <div className="flex flex-col items-center justify-center text-center mb-10">
-              <div className="loading-plane w-16 h-16 rounded-2xl bg-indigo-100 flex items-center justify-center mb-4">
-                <Plane className="w-8 h-8 text-indigo-600 animate-bounce" />
-              </div>
-              <h2 className="text-xl sm:text-2xl font-bold text-slate-800 mb-2">
+        {/* PAGE 3: FULL-PAGE LOADER */}
+        {page === 'loading' && loading && (
+          <div className="subpage-loader glass-panel">
+            <div className="flex flex-col items-center justify-center text-center py-10">
+              <div className="ai-orb" style={{ width: 64, height: 64, marginBottom: '1.25rem' }} />
+              <h2 className="text-2xl sm:text-3xl font-bold text-white mb-2">
                 Crafting your {tripDays}-day trip to {destination}...
               </h2>
-              <p className="text-sm text-slate-500 max-w-md">
-                Gemini AI is finding thoughtful stays, local discoveries, and good places to eat.
+              <p className="text-sm text-[#b7bccb] max-w-md mb-8">
+                Gemini AI is curating stays, local dining, daily routes, and INR cost estimates.
               </p>
-            </div>
-
-            {/* Skeleton Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-32 bg-slate-100 rounded-2xl" />
-              ))}
-            </div>
-            <div className="space-y-4">
-              <div className="h-12 bg-slate-100 rounded-xl w-full sm:w-2/3" />
-              <div className="h-28 bg-slate-100 rounded-2xl" />
-              <div className="h-28 bg-slate-100 rounded-2xl" />
-              <div className="h-28 bg-slate-100 rounded-2xl" />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-2xl">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-24 rounded-2xl bg-white/5 border border-white/10 animate-pulse" />
+                ))}
+              </div>
             </div>
           </div>
         )}
 
-        {/* VIEW 1.5: Saved Trips Workspace */}
-        {!loading && !itinerary && savedTrips.length > 0 && (
+        {/* PAGE 2: TRIP PLANNER & SAVED TRIPS */}
+        {page === 'plan' && !loading && (
+          <div className="subpage-container no-print">
+            <div className="subpage-header-bar">
+              <button type="button" className="btn-ghost-dark" onClick={() => navigatePage('home')}>
+                <ArrowLeft className="w-4 h-4" />
+                Back to Home
+              </button>
+              <span className="section-pill" style={{ marginBottom: 0 }}>Step 1 · Trip Details</span>
+            </div>
+
+        {savedTrips.length > 0 && (
           <section className="saved-trips-section no-print" id="saved-trips" aria-labelledby="saved-trips-heading">
             <div className="saved-trips-header">
               <div>
@@ -955,8 +1089,7 @@ Include:
           </section>
         )}
 
-        {/* VIEW 2: Trip Planning Form */}
-        {!loading && !itinerary && (
+        {/* Trip Planning Form */}
           <form
             onSubmit={handleGenerateItinerary}
             id="planner"
@@ -1158,15 +1291,16 @@ Include:
             <div className="search-submit-row">
               <button type="submit" className="search-run" disabled={loading}>
                 <Sparkles className="w-5 h-5" />
-                <span>AI Plan</span>
+                <span>Generate AI Plan</span>
               </button>
             </div>
 
           </form>
+          </div>
         )}
 
-        {/* VIEW 3: Interactive Generated Itinerary */}
-        {!loading && itinerary && (
+        {/* PAGE 4: GENERATED ITINERARY */}
+        {page === 'itinerary' && !loading && itinerary && (
           <div className="itinerary-wrap">
             {/* Top Action Bar */}
             <div className="glass-panel action-bar-dark no-print">
@@ -1174,10 +1308,10 @@ Include:
                 onClick={handleReset}
                 className="btn-ghost-dark"
               >
-                <RotateCcw className="w-4 h-4" />
+                <ArrowLeft className="w-4 h-4" />
                 Plan Another Trip
               </button>
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={handleSaveTrip}
@@ -1204,14 +1338,26 @@ Include:
                   className="btn-ghost-dark"
                 >
                   {copied ? <Check className="w-4 h-4 text-[#58c7b6]" /> : <Copy className="w-4 h-4" />}
-                  {copied ? 'Copied!' : 'Copy Summary'}
+                  {copied ? 'Copied!' : 'Copy'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmailRecipient(user.email || '');
+                    setEmailStatus(null);
+                    setShowEmailModal(true);
+                  }}
+                  className="btn-ghost-dark"
+                >
+                  <Mail className="w-4 h-4" />
+                  Email Plan
                 </button>
                 <button
                   onClick={handlePrint}
                   className="btn-primary-light"
                 >
-                  <Printer className="w-4 h-4" />
-                  Print / Save PDF
+                  <Download className="w-4 h-4" />
+                  Download PDF
                 </button>
               </div>
             </div>
@@ -1396,6 +1542,9 @@ Include:
           </div>
         )}
 
+        {/* HOME LANDING SECTIONS */}
+        {page === 'home' && (
+          <>
         {/* One Place for Every Booking (2x2 Grid) */}
         <section className="section-block no-print">
           <div className="bookings-shell">
@@ -1536,10 +1685,7 @@ Include:
                 <button
                   type="button"
                   className="btn-primary-light mt-4"
-                  onClick={() => {
-                    selectDestination(INSPIRE_PLACES[activeInspire].city);
-                    document.querySelector('#planner')?.scrollIntoView({ behavior: 'smooth' });
-                  }}
+                  onClick={() => openPlannerWithDestination(INSPIRE_PLACES[activeInspire].city)}
                 >
                   Plan {INSPIRE_PLACES[activeInspire].city} →
                 </button>
@@ -1586,9 +1732,9 @@ Include:
                 Access your saved itineraries from your email workspace, copy summaries in one
                 click, or export a print-ready PDF before you travel.
               </p>
-              <a href="#planner" className="btn-primary-light">
+              <button type="button" className="btn-primary-light" onClick={() => navigatePage('plan')}>
                 Open Trip Planner →
-              </a>
+              </button>
             </div>
             <div className="go-phones" aria-hidden="true">
               <div className="go-phone">
@@ -1678,10 +1824,7 @@ Include:
                   <button
                     type="button"
                     className="btn-primary-light"
-                    onClick={() => {
-                      selectDestination(INSPIRE_PLACES[selectedHistory].city);
-                      document.querySelector('#planner')?.scrollIntoView({ behavior: 'smooth' });
-                    }}
+                    onClick={() => openPlannerWithDestination(INSPIRE_PLACES[selectedHistory].city)}
                   >
                     Plan trip to {INSPIRE_PLACES[selectedHistory].city} →
                   </button>
@@ -1718,6 +1861,8 @@ Include:
             })}
           </div>
         </section>
+          </>
+        )}
       </main>
 
       <footer className="touri-footer no-print">
@@ -1753,6 +1898,81 @@ Include:
           <div className="footer-watermark" aria-hidden="true">wayfare</div>
         </div>
       </footer>
+
+      {/* Send Itinerary to Email Modal */}
+      {showEmailModal && itinerary && (
+        <div className="api-modal-backdrop no-print" role="dialog" aria-modal="true" aria-label="Email Itinerary">
+          <div className="api-modal-card">
+            <div className="history-drawer-top">
+              <div>
+                <span className="section-pill" style={{ marginBottom: '.4rem' }}>Share Trip</span>
+                <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#fff' }}>Send Itinerary to Email</h3>
+              </div>
+              <button
+                type="button"
+                className="history-close-btn"
+                onClick={() => setShowEmailModal(false)}
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p style={{ margin: '.65rem 0 1rem', color: '#b7bccb', fontSize: '.82rem', lineHeight: 1.55 }}>
+              Receive your full <strong>{itinerary.tripTitle}</strong> plan directly in your inbox.
+            </p>
+            <form onSubmit={handleSendItineraryEmail} className="login-form">
+              <div className="login-field">
+                <label htmlFor="itinerary-email-input">Recipient Email</label>
+                <div className="login-input-wrap">
+                  <Mail className="w-4 h-4 login-input-icon" />
+                  <input
+                    id="itinerary-email-input"
+                    type="email"
+                    value={emailRecipient}
+                    onChange={(e) => setEmailRecipient(e.target.value)}
+                    placeholder="you@example.com"
+                    required
+                  />
+                </div>
+              </div>
+
+              {emailStatus && (
+                <div
+                  className={emailStatus.type === 'error' ? 'login-error' : 'otp-preview-box'}
+                  style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}
+                >
+                  <span>{emailStatus.message}</span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <a
+                  href={`mailto:${encodeURIComponent(emailRecipient.trim())}?subject=${encodeURIComponent(
+                    `Wayfare Trip Plan: ${itinerary.tripTitle}`
+                  )}&body=${encodeURIComponent(buildItineraryPlainText())}`}
+                  className="booking-link-pill"
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  Open Mail App
+                </a>
+                <button type="submit" className="btn-primary-light" disabled={sendingEmail}>
+                  {sendingEmail ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Sending...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      Send Email
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
