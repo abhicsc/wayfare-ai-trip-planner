@@ -228,7 +228,7 @@ export default function App() {
   const [quickAnswer, setQuickAnswer] = useState(null);
   const [quickError, setQuickError] = useState(null);
 
-  const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3-flash-preview'];
+  const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.0-flash'];
 
   const callGemini = async (payload) => {
     // 1. Try serverless backend proxy (/api/gemini) first — works on Netlify with zero client API key
