@@ -18,12 +18,16 @@ export default async (req) => {
   const geminiBaseUrl = getEnv('GOOGLE_GEMINI_BASE_URL');
 
   if (req.method === 'GET') {
+    const matchedEnvKeys = Object.keys(process.env).filter((k) =>
+      /GEMINI|GOOGLE|AI_GATEWAY|VITE_/i.test(k)
+    );
     return Response.json({
       ok: Boolean(apiKey || (gatewayKey && gatewayUrl)),
       hasGeminiKey: Boolean(getEnv('GEMINI_API_KEY')),
       hasGoogleKey: Boolean(getEnv('GOOGLE_API_KEY')),
       hasViteKey: Boolean(getEnv('VITE_GEMINI_API_KEY')),
-      hasGateway: Boolean(gatewayKey && gatewayUrl)
+      hasGateway: Boolean(gatewayKey && gatewayUrl),
+      matchedEnvKeys
     });
   }
 
