@@ -1579,3 +1579,67 @@ a { color: inherit; text-decoration: none; }
     display: none;
   }
 }
+
+
+/* --- 3D Booking Cards with Images --- */
+.bookings-grid {
+  perspective: 1200px;
+}
+.booking-card-3d {
+  padding: 0;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  background: rgba(16, 17, 25, 0.72);
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+  transition: transform .35s cubic-bezier(.22, .61, .36, 1), border-color .25s ease, box-shadow .35s ease;
+}
+.booking-card-3d:hover {
+  transform: translateY(-6px) rotateX(4deg) rotateY(-3deg) scale(1.01);
+  border-color: rgba(240, 179, 126, 0.45);
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.6), 0 0 30px rgba(217, 130, 155, 0.14);
+}
+.booking-card-media {
+  position: relative;
+  height: 150px;
+  background-size: cover;
+  background-position: center;
+  transition: transform .5s ease;
+}
+.booking-card-3d:hover .booking-card-media {
+  transform: scale(1.05);
+}
+.booking-card-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 10, 16, 0.12) 0%, rgba(16, 17, 25, 0.92) 100%);
+}
+.booking-card-badge {
+  position: absolute;
+  left: 1.25rem;
+  bottom: .65rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  background: rgba(18, 19, 28, 0.85);
+  backdrop-filter: blur(10px);
+  color: var(--accent-amber);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  transform: translateZ(20px);
+}
+.booking-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: .9rem 1.35rem 1.35rem;
+}
+.booking-card-body h3 {
+  margin: 0 0 .35rem;
+}
+.booking-card-body p {
+  margin: 0;
+}

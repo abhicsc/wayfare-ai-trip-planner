@@ -1410,96 +1410,112 @@ Include:
               </p>
             </div>
             <div className="bookings-grid">
-              <article className="booking-card">
-                <Hotel className="w-6 h-6" />
-                <h3>Hotels</h3>
-                <p>Handpicked stays matched to your budget tier, neighborhood, and nightly INR estimate.</p>
-                <div className="booking-links">
-                  <a
-                    href={`https://www.booking.com/searchresults.html?ss=${encodeURIComponent(destination.trim() || 'India')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="booking-link-pill"
-                  >
-                    Booking.com <ExternalLink className="w-3 h-3" />
-                  </a>
-                  <a
-                    href="https://www.makemytrip.com/hotels/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="booking-link-pill"
-                  >
-                    MakeMyTrip <ExternalLink className="w-3 h-3" />
-                  </a>
+              <article className="booking-card booking-card-3d">
+                <div className="booking-card-media" style={{ backgroundImage: 'url("/images/hawa-mahal.jpg")' }}>
+                  <span className="booking-card-badge"><Hotel className="w-4 h-4" /></span>
+                </div>
+                <div className="booking-card-body">
+                  <h3>Hotels</h3>
+                  <p>Handpicked stays matched to your budget tier, neighborhood, and nightly INR estimate.</p>
+                  <div className="booking-links">
+                    <a
+                      href={`https://www.booking.com/searchresults.html?ss=${encodeURIComponent(destination.trim() || 'India')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="booking-link-pill"
+                    >
+                      Booking.com <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href="https://www.makemytrip.com/hotels/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="booking-link-pill"
+                    >
+                      MakeMyTrip <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
                 </div>
               </article>
-              <article className="booking-card">
-                <Plane className="w-6 h-6" />
-                <h3>Flights &amp; Rail</h3>
-                <p>Practical flight, train, and bus guidance tailored to your chosen travel preferences.</p>
-                <div className="booking-links">
-                  <a
-                    href={`https://www.google.com/travel/flights?q=${encodeURIComponent(destination.trim() ? `Flights to ${destination.trim()}` : 'Flights in India')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="booking-link-pill"
-                  >
-                    Google Flights <ExternalLink className="w-3 h-3" />
-                  </a>
-                  <a
-                    href="https://www.irctc.co.in/nget/train-search"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="booking-link-pill"
-                  >
-                    IRCTC Rail <ExternalLink className="w-3 h-3" />
-                  </a>
+              <article className="booking-card booking-card-3d">
+                <div className="booking-card-media" style={{ backgroundImage: 'url("/images/himalaya.jpg")' }}>
+                  <span className="booking-card-badge"><Plane className="w-4 h-4" /></span>
+                </div>
+                <div className="booking-card-body">
+                  <h3>Flights &amp; Rail</h3>
+                  <p>Practical flight, train, and bus guidance tailored to your chosen travel preferences.</p>
+                  <div className="booking-links">
+                    <a
+                      href={`https://www.google.com/travel/flights?q=${encodeURIComponent(destination.trim() ? `Flights to ${destination.trim()}` : 'Flights in India')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="booking-link-pill"
+                    >
+                      Google Flights <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href="https://www.irctc.co.in/nget/train-search"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="booking-link-pill"
+                    >
+                      IRCTC Rail <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
                 </div>
               </article>
-              <article className="booking-card">
-                <UtensilsCrossed className="w-6 h-6" />
-                <h3>Restaurants</h3>
-                <p>Local cafés, street food gems, and evening dining spots woven into every day.</p>
-                <div className="booking-links">
-                  <a
-                    href="https://www.zomato.com/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="booking-link-pill"
-                  >
-                    Zomato <ExternalLink className="w-3 h-3" />
-                  </a>
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destination.trim() ? `best restaurants in ${destination.trim()}` : 'best restaurants near me')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="booking-link-pill"
-                  >
-                    Maps Dining <ExternalLink className="w-3 h-3" />
-                  </a>
+              <article className="booking-card booking-card-3d">
+                <div className="booking-card-media" style={{ backgroundImage: 'url("/images/red-fort.jpg")' }}>
+                  <span className="booking-card-badge"><UtensilsCrossed className="w-4 h-4" /></span>
+                </div>
+                <div className="booking-card-body">
+                  <h3>Restaurants</h3>
+                  <p>Local cafés, street food gems, and evening dining spots woven into every day.</p>
+                  <div className="booking-links">
+                    <a
+                      href="https://www.zomato.com/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="booking-link-pill"
+                    >
+                      Zomato <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destination.trim() ? `best restaurants in ${destination.trim()}` : 'best restaurants near me')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="booking-link-pill"
+                    >
+                      Maps Dining <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
                 </div>
               </article>
-              <article className="booking-card">
-                <Compass className="w-6 h-6" />
-                <h3>Experiences</h3>
-                <p>Heritage walks, sunrise viewpoints, and hidden corners with direct Maps links.</p>
-                <div className="booking-links">
-                  <a
-                    href={`https://www.viator.com/searchResults/all?text=${encodeURIComponent(destination.trim() || 'India')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="booking-link-pill"
-                  >
-                    Viator <ExternalLink className="w-3 h-3" />
-                  </a>
-                  <a
-                    href={`https://www.getyourguide.com/s/?q=${encodeURIComponent(destination.trim() || 'India')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="booking-link-pill"
-                  >
-                    GetYourGuide <ExternalLink className="w-3 h-3" />
-                  </a>
+              <article className="booking-card booking-card-3d">
+                <div className="booking-card-media" style={{ backgroundImage: 'url("/images/taj-mahal.jpg")' }}>
+                  <span className="booking-card-badge"><Compass className="w-4 h-4" /></span>
+                </div>
+                <div className="booking-card-body">
+                  <h3>Experiences</h3>
+                  <p>Heritage walks, sunrise viewpoints, and hidden corners with direct Maps links.</p>
+                  <div className="booking-links">
+                    <a
+                      href={`https://www.viator.com/searchResults/all?text=${encodeURIComponent(destination.trim() || 'India')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="booking-link-pill"
+                    >
+                      Viator <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href={`https://www.getyourguide.com/s/?q=${encodeURIComponent(destination.trim() || 'India')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="booking-link-pill"
+                    >
+                      GetYourGuide <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
                 </div>
               </article>
             </div>
