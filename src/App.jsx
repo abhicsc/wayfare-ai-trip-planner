@@ -228,34 +228,48 @@ export default function App() {
   const [quickAnswer, setQuickAnswer] = useState(null);
   const [quickError, setQuickError] = useState(null);
 
+  const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3-flash-preview'];
+
+  const callGemini = async (payload) => {
+    const apiKey = (import.meta.env.VITE_GEMINI_API_KEY || '').trim();
+    if (!apiKey) {
+      throw new Error('Gemini API key missing in .env (VITE_GEMINI_API_KEY).');
+    }
+
+    let lastError;
+    for (const model of GEMINI_MODELS) {
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      try {
+        return await fetchWithBackoff(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch (err) {
+        lastError = err;
+        if (err.status !== 404) throw err;
+      }
+    }
+    throw lastError;
+  };
+
   const handleQuickAsk = async (e) => {
     e.preventDefault();
     const trimmed = quickQuery.trim();
     if (!trimmed || quickLoading) return;
-
-    const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-    if (!apiKey) {
-      setQuickError('Gemini API key missing in .env (VITE_GEMINI_API_KEY).');
-      return;
-    }
 
     setQuickLoading(true);
     setQuickError(null);
     setQuickAnswer(null);
 
     try {
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
       const prompt = `You are Wayfare, a concise, helpful Indian travel assistant.
 Active focus tab: ${tabletTab}.
 User question: "${trimmed}"
 Reply in 3-4 concise bullet points or 2 short sentences with practical travel advice and approximate costs in Indian Rupees (₹) where relevant. Keep it under 90 words.`;
 
-      const result = await fetchWithBackoff(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }]
-        })
+      const result = await callGemini({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }]
       });
 
       const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -353,14 +367,6 @@ Reply in 3-4 concise bullet points or 2 short sentences with practical travel ad
     setLoading(true);
     setItinerary(null);
     setActiveDay(1);
-
-    const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-    if (!apiKey) {
-      setError('A Gemini API key is missing. Add VITE_GEMINI_API_KEY to a local .env file and restart the app.');
-      setLoading(false);
-      return;
-    }
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
 
     const selectedTravelOptions = travelOptions.length > 0
       ? travelOptions.join(', ')
@@ -471,11 +477,7 @@ Include:
     };
 
     try {
-      const result = await fetchWithBackoff(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
+      const result = await callGemini(payload);
 
       const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawText) {
