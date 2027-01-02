@@ -2388,3 +2388,63 @@ a { color: inherit; text-decoration: none; }
     border-radius: 18px;
   }
 }
+
+
+/* --- Unique Destination Collage Labels & Inspire Details CSS --- */
+.collage-tile,
+.overlap-card-sub {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  padding: .65rem .8rem;
+}
+.collage-tile::before,
+.overlap-card-sub::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 42%, rgba(8, 8, 14, 0.84) 100%);
+}
+.collage-tile span,
+.overlap-card-sub span {
+  position: relative;
+  z-index: 1;
+  color: #fff;
+  font-size: .76rem;
+  font-weight: 650;
+}
+
+.inspire-details-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .65rem;
+  margin-bottom: 1.25rem;
+}
+.inspire-details-row > div {
+  padding: .65rem .8rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.inspire-details-row small {
+  display: block;
+  color: var(--muted);
+  font-size: .68rem;
+  margin-bottom: 2px;
+}
+.inspire-details-row strong {
+  color: var(--accent-amber);
+  font-size: .8rem;
+}
+.inspire-thumbs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 640px) {
+  .inspire-details-row {
+    grid-template-columns: 1fr;
+  }
+  .inspire-thumbs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

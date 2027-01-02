@@ -136,6 +136,53 @@ const INSPIRE_PLACES = [
   }
 ];
 
+const EXPLORE_DESTINATIONS = [
+  {
+    city: 'Udaipur',
+    title: 'Udaipur, Rajasthan',
+    vibe: 'Lake Pichola sunsets & royal palaces',
+    image: '/images/udaipur-palace.jpg',
+    bestTime: 'Oct – Mar',
+    duration: '3 – 4 Days',
+    budget: '₹14,000 – ₹25,000',
+    summary:
+      'Known as the City of Lakes, Udaipur blends marble palaces, boat rides on Lake Pichola, rooftop dinners, and Aravalli hill views.'
+  },
+  {
+    city: 'Goa',
+    title: 'Goa Coast, India',
+    vibe: 'Palm beaches, cafés & golden sunsets',
+    image: '/images/goa-coast.jpg',
+    bestTime: 'Nov – Feb',
+    duration: '4 – 5 Days',
+    budget: '₹12,000 – ₹24,000',
+    summary:
+      'From quiet southern coves in Palolem to Portuguese heritage lanes in Fontainhas, Goa balances slow mornings with lively coastal evenings.'
+  },
+  {
+    city: 'Varanasi',
+    title: 'Varanasi Ghats, UP',
+    vibe: 'Evening Ganga Aarti & timeless stone ghats',
+    image: '/images/varanasi-ghats.jpg',
+    bestTime: 'Oct – Mar',
+    duration: '2 – 3 Days',
+    budget: '₹8,000 – ₹15,000',
+    summary:
+      'One of the world’s oldest living cities, famed for sunrise boat rides on the Ganges, glowing evening Aarti lamps, and iconic street food.'
+  },
+  {
+    city: 'Alleppey',
+    title: 'Kerala Backwaters',
+    vibe: 'Misty houseboats & emerald palm lagoons',
+    image: '/images/kerala-backwaters.jpg',
+    bestTime: 'Sep – Mar',
+    duration: '3 – 4 Days',
+    budget: '₹15,000 – ₹28,000',
+    summary:
+      'Drift past coconut groves and quiet villages aboard a traditional wooden kettuvallam houseboat in Alleppey’s tranquil backwaters.'
+  }
+];
+
 const FAQ_ITEMS = [
   {
     q: 'How does Wayfare AI Trip Planner work?',
@@ -1139,7 +1186,7 @@ ${JSON.stringify(itinerary)}`;
                   </form>
                 </div>
                 <div className="tablet-cards-grid">
-                  {INSPIRE_PLACES.map((place) => (
+                  {EXPLORE_DESTINATIONS.map((place) => (
                     <button
                       key={place.city}
                       type="button"
@@ -1149,7 +1196,7 @@ ${JSON.stringify(itinerary)}`;
                     >
                       <div>
                         <strong>{place.title}</strong>
-                        <span>Click to plan →</span>
+                        <span>{place.bestTime} · Click to plan →</span>
                       </div>
                     </button>
                   ))}
@@ -1189,19 +1236,26 @@ ${JSON.stringify(itinerary)}`;
                 </p>
               </div>
               <div className="collage-3d">
-                <div className="collage-tile" style={{ backgroundImage: 'url("/images/taj-mahal.jpg")' }} />
-                <div className="collage-tile" style={{ backgroundImage: 'url("/images/red-fort.jpg")' }} />
-                <div className="collage-tile" style={{ backgroundImage: 'url("/images/india-gate.jpg")' }} />
-                <div className="collage-tile" style={{ backgroundImage: 'url("/images/hawa-mahal.jpg")' }} />
+                {EXPLORE_DESTINATIONS.map((place) => (
+                  <div
+                    key={place.city}
+                    className="collage-tile"
+                    style={{ backgroundImage: `url("${place.image}")` }}
+                  >
+                    <span>{place.city}</span>
+                  </div>
+                ))}
               </div>
             </div>
 
             <div className="how-row">
               <div className="overlap-3d">
-                <div className="overlap-card-main" style={{ backgroundImage: 'url("/images/taj-mahal.jpg")' }}>
-                  <span>Taj Mahal · Agra</span>
+                <div className="overlap-card-main" style={{ backgroundImage: 'url("/images/himalaya.jpg")' }}>
+                  <span>Himalayas · Mountain Escapes</span>
                 </div>
-                <div className="overlap-card-sub" style={{ backgroundImage: 'url("/images/red-fort.jpg")' }} />
+                <div className="overlap-card-sub" style={{ backgroundImage: 'url("/images/kerala-backwaters.jpg")' }}>
+                  <span>Kerala · Backwaters</span>
+                </div>
               </div>
               <div className="how-row-copy">
                 <h3>No Templates. Just your trip.</h3>
@@ -2553,47 +2607,60 @@ ${JSON.stringify(itinerary)}`;
           <div className="inspire-grid">
             <div
               className="inspire-feature"
-              style={{ backgroundImage: `url("${INSPIRE_PLACES[activeInspire].image}")` }}
+              style={{ backgroundImage: `url("${EXPLORE_DESTINATIONS[activeInspire].image}")` }}
             >
               <div>
-                <span className="section-pill" style={{ marginBottom: '.5rem' }}>Featured Destination</span>
-                <h3 className="text-2xl font-bold text-white">{INSPIRE_PLACES[activeInspire].title}</h3>
-                <p className="text-sm text-[#d4d8e4] mt-1">{INSPIRE_PLACES[activeInspire].vibe}</p>
+                <span className="section-pill" style={{ marginBottom: '.5rem' }}>
+                  {EXPLORE_DESTINATIONS[activeInspire].bestTime} · {EXPLORE_DESTINATIONS[activeInspire].duration}
+                </span>
+                <h3 className="text-2xl font-bold text-white">{EXPLORE_DESTINATIONS[activeInspire].title}</h3>
+                <p className="text-sm text-[#d4d8e4] mt-1">{EXPLORE_DESTINATIONS[activeInspire].vibe}</p>
                 <button
                   type="button"
                   className="btn-primary-light mt-4"
-                  onClick={() => openPlannerWithDestination(INSPIRE_PLACES[activeInspire].city)}
+                  onClick={() => openPlannerWithDestination(EXPLORE_DESTINATIONS[activeInspire].city)}
                 >
-                  Plan {INSPIRE_PLACES[activeInspire].city} →
+                  Plan {EXPLORE_DESTINATIONS[activeInspire].city} →
                 </button>
               </div>
             </div>
 
             <div>
-              <span className="section-pill">Curated Landmarks</span>
+              <span className="section-pill">Curated Escapes</span>
               <h2 className="text-3xl sm:text-4xl font-bold text-white mb-3">
                 Inspire Your Adventure
               </h2>
-              <p className="text-[#9fa4b5] text-sm leading-relaxed max-w-md">
-                Start planning with iconic Indian heritage destinations. Click any landmark to
-                preview it or load it straight into the AI planner.
+              <p className="text-[#c5cad8] text-sm leading-relaxed max-w-lg mb-4">
+                {EXPLORE_DESTINATIONS[activeInspire].summary}
               </p>
 
+              <div className="inspire-details-row">
+                <div>
+                  <small>Best Time</small>
+                  <strong>{EXPLORE_DESTINATIONS[activeInspire].bestTime}</strong>
+                </div>
+                <div>
+                  <small>Ideal Stay</small>
+                  <strong>{EXPLORE_DESTINATIONS[activeInspire].duration}</strong>
+                </div>
+                <div>
+                  <small>Est. Budget</small>
+                  <strong>{EXPLORE_DESTINATIONS[activeInspire].budget}</strong>
+                </div>
+              </div>
+
               <div className="inspire-thumbs">
-                {INSPIRE_PLACES.slice(1).map((place, idx) => {
-                  const realIndex = idx + 1;
-                  return (
-                    <button
-                      key={place.city}
-                      type="button"
-                      className={`inspire-thumb ${activeInspire === realIndex ? 'active' : ''}`}
-                      style={{ backgroundImage: `url("${place.image}")` }}
-                      onClick={() => setActiveInspire(realIndex)}
-                    >
-                      <span>{place.title}</span>
-                    </button>
-                  );
-                })}
+                {EXPLORE_DESTINATIONS.map((place, idx) => (
+                  <button
+                    key={place.city}
+                    type="button"
+                    className={`inspire-thumb ${activeInspire === idx ? 'active' : ''}`}
+                    style={{ backgroundImage: `url("${place.image}")` }}
+                    onClick={() => setActiveInspire(idx)}
+                  >
+                    <span>{place.city}</span>
+                  </button>
+                ))}
               </div>
             </div>
           </div>
