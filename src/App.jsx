@@ -54,7 +54,8 @@ import {
   CloudSun,
   ShieldAlert,
   Calculator,
-  Smartphone
+  Smartphone,
+  Navigation
 } from 'lucide-react';
 import LoginPage from './LoginPage.jsx';
 import HeritageBackdrop from './HeritageBackdrop.jsx';
@@ -330,6 +331,17 @@ export default function App() {
   const [calcInr, setCalcInr] = useState('5000');
   const [installPromptEvent, setInstallPromptEvent] = useState(null);
   const [showInstallModal, setShowInstallModal] = useState(false);
+  const [theme, setTheme] = useState(() => localStorage.getItem('wayfare_theme') || 'dark');
+  const [savedSearch, setSavedSearch] = useState('');
+  const [savedBudgetFilter, setSavedBudgetFilter] = useState('All');
+
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('wayfare_theme', next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     const handleBeforeInstall = (e) => {
@@ -734,15 +746,12 @@ Include:
     }
   };
 
-  const handleRefineItinerary = async (e) => {
-    e.preventDefault();
-    const instruction = refineQuery.trim();
+  const runRefinement = async (instruction) => {
     if (!instruction || !itinerary || refining) return;
-
     setRefining(true);
     setError(null);
     try {
-      const prompt = `Update this existing travel itinerary JSON according to the user's request. Keep all amounts in Indian Rupees (₹) and keep the exact same JSON structure (tripTitle, destination, summary, bestTimeToVisit, estimatedTotalCost, hotels, days, travelTips, packingList, budgetBreakdown).
+      const prompt = `Update this existing travel itinerary JSON according to the user's request. Keep all amounts in Indian Rupees (₹) and keep the exact same JSON structure (tripTitle, destination, summary, bestTimeToVisit, estimatedTotalCost, hotels, days, travelTips, packingList, budgetBreakdown, weatherPreview, localEssentials).
 User refinement request: "${instruction}"
 Existing itinerary JSON:
 ${JSON.stringify(itinerary)}`;
@@ -762,6 +771,11 @@ ${JSON.stringify(itinerary)}`;
     } finally {
       setRefining(false);
     }
+  };
+
+  const handleRefineItinerary = async (e) => {
+    e.preventDefault();
+    await runRefinement(refineQuery.trim());
   };
 
   const handleAddPackingItem = (e) => {
@@ -988,7 +1002,7 @@ ${JSON.stringify(itinerary)}`;
   };
 
   return (
-    <div className="app-scene">
+    <div className="app-scene" data-theme={theme}>
       <HeritageBackdrop />
 
       <nav className="site-nav no-print" aria-label="Main navigation">
@@ -1027,6 +1041,15 @@ ${JSON.stringify(itinerary)}`;
           </div>
 
           <div className="nav-right-controls">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="nav-logout-btn"
+              title={theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
+              aria-label="Toggle color theme"
+            >
+              {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+            </button>
             <button
               type="button"
               onClick={handleInstallClick}
@@ -1074,6 +1097,9 @@ ${JSON.stringify(itinerary)}`;
             <button type="button" onClick={() => navigatePage('packing')}>Packing Checklist</button>
             <button type="button" onClick={() => navigatePage('essentials')}>Local Essentials</button>
             <button type="button" onClick={() => navigatePage('share')}>Share &amp; QR Code</button>
+            <button type="button" onClick={() => { setMobileMenuOpen(false); toggleTheme(); }}>
+              Switch to {theme === 'dark' ? 'Light' : 'Dark'} Theme
+            </button>
             <button type="button" onClick={() => { setMobileMenuOpen(false); handleInstallClick(); }}>
               Install App (PWA)
             </button>
@@ -1324,8 +1350,43 @@ ${JSON.stringify(itinerary)}`;
               </div>
               <span className="saved-count-badge">{savedTrips.length} saved</span>
             </div>
+            <div className="saved-filter-bar">
+              <div className="login-input-wrap" style={{ flex: 1, minWidth: 200 }}>
+                <Search className="w-4 h-4 login-input-icon" />
+                <input
+                  type="text"
+                  value={savedSearch}
+                  onChange={(e) => setSavedSearch(e.target.value)}
+                  placeholder="Search saved trips by city or title..."
+                  aria-label="Search saved trips"
+                />
+              </div>
+              <div className="currency-toggle" role="group" aria-label="Filter by budget">
+                {['All', ...BUDGET_TIERS].map((tier) => (
+                  <button
+                    key={tier}
+                    type="button"
+                    className={savedBudgetFilter === tier ? 'active' : ''}
+                    onClick={() => setSavedBudgetFilter(tier)}
+                  >
+                    {tier}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="saved-trips-grid">
-              {savedTrips.map((entry) => (
+              {savedTrips
+                .filter((entry) => {
+                  const q = savedSearch.trim().toLowerCase();
+                  const matchesSearch =
+                    !q ||
+                    (entry.itinerary.tripTitle || '').toLowerCase().includes(q) ||
+                    (entry.itinerary.destination || '').toLowerCase().includes(q);
+                  const matchesBudget =
+                    savedBudgetFilter === 'All' || entry.budgetTier === savedBudgetFilter;
+                  return matchesSearch && matchesBudget;
+                })
+                .map((entry) => (
                 <article key={entry.id} className="saved-trip-card">
                   <div className="saved-trip-top">
                     <span className="saved-trip-meta">
@@ -1780,11 +1841,26 @@ ${JSON.stringify(itinerary)}`;
               })()}
             </div>
 
-            {/* Refine with AI Quick Editor */}
+            {/* Refine with AI Quick Editor + 1-Click Budget Optimizer */}
             <form onSubmit={handleRefineItinerary} className="glass-panel refine-bar no-print">
-              <div className="refine-bar-label">
-                <Wand2 className="w-4 h-4 text-[#f0b37e]" />
-                <span>Refine with AI</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="refine-bar-label">
+                  <Wand2 className="w-4 h-4 text-[#f0b37e]" />
+                  <span>Refine with AI</span>
+                </div>
+                <button
+                  type="button"
+                  className="booking-link-pill"
+                  disabled={refining}
+                  onClick={() =>
+                    runRefinement(
+                      'Optimize this itinerary to be more budget-friendly with affordable stays, local street food, and public transit while keeping the best sights.'
+                    )
+                  }
+                >
+                  <Wallet className="w-3.5 h-3.5" />
+                  Optimize for Lower Budget
+                </button>
               </div>
               <div className="refine-input-row">
                 <input
@@ -1897,13 +1973,37 @@ ${JSON.stringify(itinerary)}`;
                       key={day.dayNumber}
                       className={`glass-panel print-break ${isVisible ? 'block' : 'hidden print:block'}`}
                     >
-                      <div className="pb-4 mb-5 border-b border-white/10">
-                        <span className="text-xs font-bold text-[#f0b37e] uppercase tracking-wider">
-                          Day {day.dayNumber}
-                        </span>
-                        <h4 className="text-xl sm:text-2xl font-bold text-white">
-                          {day.theme}
-                        </h4>
+                      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-white/10">
+                        <div>
+                          <span className="text-xs font-bold text-[#f0b37e] uppercase tracking-wider">
+                            Day {day.dayNumber}
+                          </span>
+                          <h4 className="text-xl sm:text-2xl font-bold text-white">
+                            {day.theme}
+                          </h4>
+                        </div>
+                        {day.morning?.place && day.evening?.place && (
+                          <a
+                            href={`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(
+                              `${day.morning.place} ${itinerary.destination || ''}`.trim()
+                            )}&destination=${encodeURIComponent(
+                              `${day.evening.place} ${itinerary.destination || ''}`.trim()
+                            )}${
+                              day.afternoon?.place
+                                ? `&waypoints=${encodeURIComponent(
+                                    `${day.afternoon.place} ${itinerary.destination || ''}`.trim()
+                                  )}`
+                                : ''
+                            }`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="booking-link-pill no-print"
+                          >
+                            <Navigation className="w-3.5 h-3.5" />
+                            View Day Route
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
                       </div>
 
                       <div className="space-y-4">
